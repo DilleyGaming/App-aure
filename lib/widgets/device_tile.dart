@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../acento.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../utils.dart';
 import 'aure_icon.dart';
 import 'climate_dial.dart';
+import 'color_luz.dart';
 import 'common.dart';
 
 /// Tarjeta de un aparato, adaptada a su tipo.
@@ -167,6 +169,11 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
       onDecrease: () => _fijarBrillo(e, (b - 0.1).clamp(0.01, 1.0)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // Mantener pulsada la tarjeta: color, blanco y brillo.
+        onLongPress: () {
+          Tacto.confirmar();
+          abrirColorLuz(context, _home, e.id);
+        },
         onHorizontalDragStart: e.isOn ? (_) => setState(() => _brillo = b) : null,
         onHorizontalDragUpdate: e.isOn
             ? (d) {
@@ -185,7 +192,21 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
               e,
               AureIcono.luz,
               e.isOn ? '${t('disp.encendida')}  ·  $porcentaje%' : t('disp.apagada'),
-              derecha: AureToggle(value: e.isOn, onChanged: (_) => _home.toggle(e)),
+              derecha: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (luzConColor(e) || luzConBlanco(e))
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 10),
+                      child: Pressable(
+                        label: t('luz.colorBoton'),
+                        onTap: () => abrirColorLuz(context, _home, e.id),
+                        child: _PuntoColor(color: e.isOn ? colorActual(e) : null),
+                      ),
+                    ),
+                  AureToggle(value: e.isOn, onChanged: (_) => _home.toggle(e)),
+                ],
+              ),
             ),
             AnimatedSize(
               duration: const Duration(milliseconds: 300),
@@ -359,6 +380,46 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
               const SizedBox(width: 6),
               Text(texto, style: sans(14)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Puntito con el color actual de la luz (con su color real, sin el filtro del estilo).
+class _PuntoColor extends StatelessWidget {
+  const _PuntoColor({required this.color});
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Center(
+        child: SinFiltroAcento(
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: c,
+              gradient: c == null
+                  ? const SweepGradient(colors: [
+                      Color(0xFFFF6B6B),
+                      Color(0xFFFFD36B),
+                      Color(0xFF7BE495),
+                      Color(0xFF6BB8FF),
+                      Color(0xFFC98BFF),
+                      Color(0xFFFF6B6B),
+                    ])
+                  : null,
+              border: Border.all(color: Colors.white38),
+              boxShadow: c == null ? null : [BoxShadow(color: c.withValues(alpha: 0.55), blurRadius: 10)],
+            ),
           ),
         ),
       ),
