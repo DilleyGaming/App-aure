@@ -296,6 +296,7 @@ class HaHome extends ChangeNotifier {
         }
       case 'auth_ok':
         _alAutenticar();
+        _cargarAgente();
       case 'result':
         final espera = _esperas.remove(msg['id']);
         if (espera != null) {
@@ -983,7 +984,7 @@ class HaHome extends ChangeNotifier {
         // La orden se le da al asistente de la casa, igual que si se la dijeras en ese momento.
         {
           'action': 'conversation.process',
-          'data': {'text': orden, 'language': I18n.i.codigo},
+          'data': {'text': orden, 'language': I18n.i.codigo, if (agente != null) 'agent_id': agente},
         },
       ],
       'mode': 'single',
@@ -1067,6 +1068,26 @@ class HaHome extends ChangeNotifier {
     }
   }
 
+  /// Agente de conversación del asistente preferido de la casa (por ejemplo, Haspeer).
+  /// Si es null, Home Assistant usa su asistente de serie.
+  String? agente;
+
+  /// Mira qué asistente está marcado como preferido en Ajustes → Asistentes de voz
+  /// y usa su "agente de conversación": así la app habla con el mismo cerebro que los micrófonos.
+  Future<void> _cargarAgente() async {
+    final r = await _pedir({'type': 'assist_pipeline/pipeline/list'});
+    if (r is! Map) return;
+    final preferido = r['preferred_pipeline'];
+    for (final p in (r['pipelines'] as List? ?? const [])) {
+      if (p is Map && p['id'] == preferido) {
+        final motor = p['conversation_engine']?.toString();
+        agente = (motor == null || motor.isEmpty || motor == 'homeassistant' || motor == 'conversation.home_assistant')
+            ? null
+            : motor;
+      }
+    }
+  }
+
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
   Future<String> talk(String texto) async {
     try {
@@ -1077,10 +1098,12 @@ class HaHome extends ChangeNotifier {
             body: jsonEncode({
               'text': texto,
               'language': I18n.i.codigo,
+              if (agente != null) 'agent_id': agente,
               if (_conversacionId != null) 'conversation_id': _conversacionId,
             }),
           )
-          .timeout(const Duration(seconds: 30));
+          // Una IA grande puede tardar más que el asistente de serie.
+          .timeout(const Duration(seconds: 60));
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       _conversacionId = data['conversation_id'] as String?;
       final respuesta = data['response']?['speech']?['plain']?['speech'];
