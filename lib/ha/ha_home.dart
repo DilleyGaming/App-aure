@@ -297,6 +297,7 @@ class HaHome extends ChangeNotifier {
       case 'auth_ok':
         _alAutenticar();
         _cargarAgente();
+        Future<void>.delayed(const Duration(seconds: 3), _cargarPalabra);
       case 'result':
         final espera = _esperas.remove(msg['id']);
         if (espera != null) {
@@ -473,6 +474,7 @@ class HaHome extends ChangeNotifier {
       'entity_id': satelite,
       'wake_word_ids': [palabra],
     });
+    if (r != null) await _cargarPalabra();
     return r != null;
   }
 
@@ -1066,6 +1068,20 @@ class HaHome extends ChangeNotifier {
       final hasta = inv.$3;
       if (hasta != null && hasta.isBefore(ahora)) await borrarUsuario(inv.$1);
     }
+  }
+
+  /// Palabra con la que despiertan los micrófonos de la casa ("Okay Nabu"…), o null si no hay micrófonos.
+  String? palabraActual;
+
+  Future<void> _cargarPalabra() async {
+    final micros = satelitesEn(null);
+    if (micros.isEmpty) return;
+    final config = await palabrasActivacion(micros.first.id);
+    if (config == null || config.$2.isEmpty) return;
+    for (final (id, nombre) in config.$1) {
+      if (id == config.$2.first) palabraActual = nombre;
+    }
+    _avisar();
   }
 
   /// Agente de conversación del asistente preferido de la casa (por ejemplo, Haspeer).

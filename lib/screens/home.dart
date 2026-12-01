@@ -317,7 +317,7 @@ class AmbientScreen extends StatelessWidget {
                       Text(resumenCasa(home), textAlign: TextAlign.center, style: sans(14, color: AureColors.gris)),
                       const SizedBox(height: 6),
                       Text(
-                        t('reposo.pista'),
+                        home.palabraActual == null ? t('reposo.toca') : t('reposo.pista', {'p': home.palabraActual!}),
                         textAlign: TextAlign.center,
                         style: sans(13, color: AureColors.grisOscuro, spacing: 0.5),
                       ),

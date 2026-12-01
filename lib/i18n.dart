@@ -140,7 +140,8 @@ const _textos = <String, List<String>>{
   'inicio.sonando': ['sonando', 'playing', 'قيد التشغيل'],
   'inicio.verTodas': ['Ver todas', 'See all', 'عرض الكل'],
   'inicio.tuDia': ['Tu día', 'Your day', 'يومك'],
-  'reposo.pista': ['Di «Auré» o toca la pantalla', 'Say "Auré" or tap the screen', 'قل «أوري» أو المس الشاشة'],
+  'reposo.pista': ['Di «{p}» o toca la pantalla', 'Say "{p}" or tap the screen', 'قل «{p}» أو المس الشاشة'],
+  'reposo.toca': ['Toca la pantalla', 'Tap the screen', 'المس الشاشة'],
 
   // Resumen del día
   'brief.fuera': ['Fuera {t} °C, {c}.', 'Outside {t} °C, {c}.', 'في الخارج {t} °م، {c}.'],
