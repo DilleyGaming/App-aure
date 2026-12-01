@@ -1084,12 +1084,41 @@ class HaHome extends ChangeNotifier {
         agente = (motor == null || motor.isEmpty || motor == 'homeassistant' || motor == 'conversation.home_assistant')
             ? null
             : motor;
+        // "Preferir gestionar comandos localmente": lo sencillo lo resuelve Home Assistant al instante.
+        primeroLocal = p['prefer_local_intents'] == true;
       }
+    }
+  }
+
+  /// Si está activado en el asistente, las órdenes sencillas y las frases propias
+  /// se resuelven primero en Home Assistant (instantáneo) y solo lo demás va a la IA.
+  bool primeroLocal = false;
+
+  /// Intenta resolver la frase con el asistente de serie. Devuelve null si no la entiende.
+  Future<String?> _probarLocal(String texto) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/api/conversation/process'),
+            headers: _headers,
+            body: jsonEncode({'text': texto, 'language': I18n.i.codigo, 'agent_id': 'conversation.home_assistant'}),
+          )
+          .timeout(const Duration(seconds: 6));
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final respuesta = data['response'];
+      if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
+      return respuesta['speech']?['plain']?['speech'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
   Future<String> talk(String texto) async {
+    if (agente != null && primeroLocal) {
+      final rapida = await _probarLocal(texto);
+      if (rapida != null && rapida.trim().isNotEmpty) return rapida;
+    }
     try {
       final res = await http
           .post(
