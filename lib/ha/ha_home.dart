@@ -1155,14 +1155,18 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
-  Future<String> talk(String texto) async {
+  /// [alPensar] se llama si la respuesta va a tardar (va a la IA y no llega enseguida),
+  /// para que la app diga "un momento" mientras tanto.
+  Future<String> talk(String texto, {void Function()? alPensar}) async {
     await _refrescarAgente();
     if (agente != null && primeroLocal) {
       final rapida = await _probarLocal(texto);
       if (rapida != null && rapida.trim().isNotEmpty) return rapida;
     }
     // Una IA grande puede tardar más que el asistente de serie.
+    final aviso = alPensar == null ? null : Timer(const Duration(milliseconds: 700), alPensar);
     final data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
+    aviso?.cancel();
     if (data == null) return t('talk.error');
     _conversacionId = data['conversation_id'] as String? ?? _conversacionId;
     final respuesta = data['response']?['speech']?['plain']?['speech'];

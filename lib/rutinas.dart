@@ -119,9 +119,9 @@ RutinaDicha? entenderRutina(String frase) {
 }
 
 /// Habla con Auré. Si la frase es una rutina, la crea en la casa; si no, se la pasa al asistente.
-Future<String> hablarConAure(HaHome home, String frase) async {
+Future<String> hablarConAure(HaHome home, String frase, {void Function()? alPensar}) async {
   final rutina = entenderRutina(frase);
-  if (rutina == null) return home.talk(frase);
+  if (rutina == null) return home.talk(frase, alPensar: alPensar);
   if (!home.esAdmin) return t('rutina.soloPropietario');
   final error = await home.crearRutina(
     hora: rutina.hora,

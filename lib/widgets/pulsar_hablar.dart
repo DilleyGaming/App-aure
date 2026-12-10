@@ -98,7 +98,7 @@ class _PulsarParaHablarState extends State<PulsarParaHablar> {
     }
     Tacto.confirmar();
     _estado.value = _EstadoPanel(OrbMode.thinking, frase, '');
-    final respuesta = await hablarConAure(widget.home, frase);
+    final respuesta = await hablarConAure(widget.home, frase, alPensar: Voz.i.decirEspera);
     if (_panel == null) {
       Reposo.i.liberar();
       return;

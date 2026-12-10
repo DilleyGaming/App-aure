@@ -159,7 +159,7 @@ class _TalkViewState extends State<TalkView> {
       _respuesta = '';
       _modo = OrbMode.thinking;
     });
-    final respuesta = await hablarConAure(widget.home, frase);
+    final respuesta = await hablarConAure(widget.home, frase, alPensar: _porVoz ? Voz.i.decirEspera : null);
     if (!mounted) return;
     _mostrarRespuesta(respuesta);
   }

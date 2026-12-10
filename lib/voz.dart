@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -44,6 +46,8 @@ class Voz extends ChangeNotifier {
     try {
       await _habla.setSpeechRate(velocidad);
       await _habla.setPitch(tono);
+      // Así sabemos cuándo termina cada frase (para no pisar el "un momento" con la respuesta).
+      await _habla.awaitSpeakCompletion(true);
       _habla.setStartHandler(() {
         hablando = true;
         notifyListeners();
@@ -199,8 +203,42 @@ class Voz extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _frasesEspera = <Idioma, List<String>>{
+    Idioma.es: ['Un momento.', 'Déjame ver.', 'Ahora mismo lo miro.', 'Dame un segundo.', 'Vale, lo compruebo.'],
+    Idioma.en: ['One moment.', 'Let me check.', 'Just a second.', 'On it.'],
+    Idioma.ar: ['لحظة من فضلك.', 'دعني أتحقق.', 'ثانية واحدة.'],
+    Idioma.fr: ['Un instant.', 'Je regarde.', 'Une seconde.'],
+    Idioma.ru: ['Одну минуту.', 'Сейчас посмотрю.', 'Секунду.'],
+    Idioma.hi: ['एक पल।', 'मैं देखता हूँ।', 'बस एक सेकंड।'],
+  };
+  final _azar = Random();
+  String? _ultimaEspera;
+  Future<void>? _espera;
+
+  /// Frase corta mientras la IA piensa ("Un momento", "Déjame ver"…), para que no haya silencio.
+  void decirEspera() {
+    if (!responderEnVoz || _espera != null) return;
+    final frases = _frasesEspera[I18n.i.idioma] ?? _frasesEspera[Idioma.es]!;
+    var frase = frases[_azar.nextInt(frases.length)];
+    if (frase == _ultimaEspera && frases.length > 1) frase = frases[(frases.indexOf(frase) + 1) % frases.length];
+    _ultimaEspera = frase;
+    _espera = () async {
+      try {
+        await _prepararVoz();
+        await _habla.speak(frase);
+      } catch (_) {}
+      _espera = null;
+    }();
+  }
+
   /// Dice un texto en voz alta (si la preferencia está activada o se fuerza).
   Future<void> decir(String texto, {bool forzar = false}) async {
+    // Si estaba diciendo "un momento", espera a que acabe para no cortarlo.
+    final espera = _espera;
+    if (espera != null) {
+      await espera.timeout(const Duration(seconds: 4), onTimeout: () {});
+      _espera = null;
+    }
     if (texto.trim().isEmpty || (!responderEnVoz && !forzar)) return;
     try {
       await _prepararVoz();
@@ -209,6 +247,7 @@ class Voz extends ChangeNotifier {
   }
 
   Future<void> callar() async {
+    _espera = null;
     try {
       await _habla.stop();
     } catch (_) {}
