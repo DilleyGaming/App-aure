@@ -1008,6 +1008,64 @@ class HaHome extends ChangeNotifier {
     return lista;
   }
 
+  /// Atajos de voz creados desde la app: (id de la automatización, primera frase, entidad).
+  List<(String, String, HaEntity)> get atajos {
+    final lista = <(String, String, HaEntity)>[];
+    for (final e in entities.values) {
+      if (e.domain != 'automation') continue;
+      final id = e.attributes['id']?.toString() ?? '';
+      if (!id.startsWith('aure_atajo_')) continue;
+      lista.add((id, e.name.replaceFirst('Auré · Atajo · ', ''), e));
+    }
+    lista.sort((a, b) => a.$2.compareTo(b.$2));
+    return lista;
+  }
+
+  /// "Cuando diga [frases], haz [órdenes]". Cada orden se le pasa primero al asistente de serie
+  /// (instantáneo) y, si no la entiende, a la IA. Responde [respuesta] o "Hecho.".
+  Future<String?> crearAtajo({required List<String> frases, required List<String> ordenes, String respuesta = ''}) {
+    final id = 'aure_atajo_${DateTime.now().millisecondsSinceEpoch}';
+    final limpias = frases.map((f) => f.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim()).where((f) => f.isNotEmpty).toList();
+    return guardarAutomatizacion(id, {
+      'alias': 'Auré · Atajo · ${frases.first}',
+      'description': 'Atajo de voz creado desde la app de Auré.',
+      'mode': 'parallel',
+      'triggers': [
+        {
+          'trigger': 'conversation',
+          'command': [for (final f in limpias) ...[f, '[oye] [auré|aure] $f [por favor]']],
+        },
+      ],
+      'conditions': [],
+      'actions': [
+        for (final orden in ordenes) ...[
+          {
+            'action': 'conversation.process',
+            'data': {'text': orden, 'language': I18n.i.codigo, 'agent_id': 'conversation.home_assistant'},
+            'response_variable': 'r',
+            'continue_on_error': true,
+          },
+          {
+            'if': [
+              {
+                'condition': 'template',
+                'value_template': "{{ r is not defined or r.response is not defined or r.response.response_type == 'error' }}",
+              },
+            ],
+            'then': [
+              {
+                'action': 'conversation.process',
+                'data': {'text': orden, 'language': I18n.i.codigo, if (agente != null) 'agent_id': agente},
+                'continue_on_error': true,
+              },
+            ],
+          },
+        ],
+        {'set_conversation_response': respuesta.isEmpty ? t('talk.hecho') : respuesta},
+      ],
+    });
+  }
+
   // ---------- Invitados (usuarios de Home Assistant que caducan) ----------
 
   static const _prefijoInvitado = 'Invitado · ';
@@ -1150,6 +1208,15 @@ class HaHome extends ChangeNotifier {
 
   /// Intenta resolver la frase con el asistente de serie (instantáneo). Devuelve null si no la entiende.
   Future<String?> _probarLocal(String texto) async {
+    final primera = await _intentoLocal(texto);
+    if (primera != null) return primera;
+    // Segunda oportunidad: la misma orden dicha "a lo natural" ("¿puedes encender la luz, por favor?").
+    final normal = normalizarOrden(texto);
+    if (normal.isEmpty || normal == texto.trim().toLowerCase()) return null;
+    return _intentoLocal(normal);
+  }
+
+  Future<String?> _intentoLocal(String texto) async {
     final data = await _procesar(texto, agenteId: 'conversation.home_assistant', espera: const Duration(seconds: 5));
     final respuesta = data?['response'];
     if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
@@ -1175,3 +1242,38 @@ class HaHome extends ChangeNotifier {
     return (respuesta as String?) ?? t('talk.sinRespuesta');
   }
 }
+
+/// Quita cortesías y muletillas y pasa los verbos a la forma de orden, para que las frases
+/// dichas de forma natural también las entienda el asistente de serie.
+String normalizarOrden(String frase) {
+  var f = ' ${frase.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,;]'), ' ')} ';
+  const fuera = [
+    'por favor', 'porfa', 'porfavor', 'oye', 'hey', 'auré', 'aure', 'venga', 'vale',
+    'me puedes', 'me podrías', 'me podrias', 'puedes', 'podrías', 'podrias', 'quieres',
+    'quiero que', 'necesito que', 'haz el favor de', 'serías tan amable de', 'me haces el favor de',
+    'ahora mismo', 'un momento',
+  ];
+  for (final x in fuera) {
+    f = f.replaceAll(' $x ', ' ');
+  }
+  const verbos = {
+    'encender': 'enciende', 'enciendas': 'enciende', 'apagar': 'apaga', 'apagues': 'apaga',
+    'subir': 'sube', 'subas': 'sube', 'bajar': 'baja', 'bajes': 'baja', 'poner': 'pon', 'pongas': 'pon',
+    'cambiar': 'cambia', 'cambies': 'cambia', 'abrir': 'abre', 'abras': 'abre', 'cerrar': 'cierra',
+    'cierres': 'cierra', 'quitar': 'quita', 'quites': 'quita', 'activar': 'activa', 'actives': 'activa',
+    'desactivar': 'desactiva', 'desactives': 'desactiva', 'decir': 'di', 'digas': 'di', 'parar': 'para',
+    'pares': 'para', 'añadir': 'añade', 'añadas': 'añade', 'ponerme': 'pon', 'recordar': 'recuerda',
+  };
+  verbos.forEach((de, a) => f = f.replaceAll(' $de ', ' $a '));
+  // "enciéndeme la luz" -> "enciende la luz"
+  f = f.replaceAllMapped(RegExp(r' (enciéndeme|apágame|súbeme|bájame|ponme|cámbiame|ábreme|ciérrame) '), (m) {
+    const mapa = {
+      'enciéndeme': 'enciende', 'apágame': 'apaga', 'súbeme': 'sube', 'bájame': 'baja', 'ponme': 'pon',
+      'cámbiame': 'cambia', 'ábreme': 'abre', 'ciérrame': 'cierra',
+    };
+    return ' ${mapa[m.group(1)]} ';
+  });
+  // "enciéndela" / "apágalas" -> sin pronombre (Home Assistant no sabe a qué se refiere)
+  return f.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+

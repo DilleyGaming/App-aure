@@ -204,24 +204,36 @@ class Voz extends ChangeNotifier {
   }
 
   static const _frasesEspera = <Idioma, List<String>>{
-    Idioma.es: ['Un momento.', 'Déjame ver.', 'Ahora mismo lo miro.', 'Dame un segundo.', 'Vale, lo compruebo.'],
-    Idioma.en: ['One moment.', 'Let me check.', 'Just a second.', 'On it.'],
-    Idioma.ar: ['لحظة من فضلك.', 'دعني أتحقق.', 'ثانية واحدة.'],
-    Idioma.fr: ['Un instant.', 'Je regarde.', 'Une seconde.'],
-    Idioma.ru: ['Одну минуту.', 'Сейчас посмотрю.', 'Секунду.'],
-    Idioma.hi: ['एक पल।', 'मैं देखता हूँ।', 'बस एक सेकंड।'],
+    Idioma.es: [
+      'Un momento.', 'Déjame ver.', 'Ahora mismo lo miro.', 'Dame un segundo.', 'Vale, lo compruebo.',
+      'Enseguida.', 'Voy.', 'Lo miro.', 'Un segundito.', 'Marchando.', 'Ahora te digo.', 'Dame un instante.',
+      'Déjame pensar.', 'Ya voy.', 'Ahora lo reviso.', 'Lo consulto.', 'Un instante, por favor.', 'Estoy en ello.',
+    ],
+    Idioma.en: [
+      'One moment.', 'Let me check.', 'Just a second.', 'On it.', 'Right away.', 'Let me see.',
+      'Give me a second.', 'Checking now.', 'Hold on.', 'Let me think.',
+    ],
+    Idioma.ar: ['لحظة من فضلك.', 'دعني أتحقق.', 'ثانية واحدة.', 'حالاً.', 'أنا أتحقق الآن.', 'لحظة واحدة.'],
+    Idioma.fr: ['Un instant.', 'Je regarde.', 'Une seconde.', 'Tout de suite.', 'Je vérifie.', 'Laissez-moi voir.'],
+    Idioma.ru: ['Одну минуту.', 'Сейчас посмотрю.', 'Секунду.', 'Уже проверяю.', 'Момент.', 'Сейчас.'],
+    Idioma.hi: ['एक पल।', 'मैं देखता हूँ।', 'बस एक सेकंड।', 'अभी देखता हूँ।', 'ज़रा रुकिए।'],
   };
   final _azar = Random();
-  String? _ultimaEspera;
+  final List<String> _ultimasEsperas = [];
   Future<void>? _espera;
 
   /// Frase corta mientras la IA piensa ("Un momento", "Déjame ver"…), para que no haya silencio.
   void decirEspera() {
     if (!responderEnVoz || _espera != null) return;
     final frases = _frasesEspera[I18n.i.idioma] ?? _frasesEspera[Idioma.es]!;
-    var frase = frases[_azar.nextInt(frases.length)];
-    if (frase == _ultimaEspera && frases.length > 1) frase = frases[(frases.indexOf(frase) + 1) % frases.length];
-    _ultimaEspera = frase;
+    // No repite ninguna de las últimas frases dichas.
+    final libres = frases.where((f) => !_ultimasEsperas.contains(f)).toList();
+    final frase = (libres.isEmpty ? frases : libres)[_azar.nextInt((libres.isEmpty ? frases : libres).length)];
+    _ultimasEsperas.add(frase);
+    final memoria = (frases.length / 2).floor().clamp(1, 8);
+    while (_ultimasEsperas.length > memoria) {
+      _ultimasEsperas.removeAt(0);
+    }
     _espera = () async {
       try {
         await _prepararVoz();

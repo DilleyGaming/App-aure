@@ -11,6 +11,7 @@ import '../acento.dart';
 import '../widgets/avisos.dart';
 import '../widgets/common.dart';
 import 'personalizar.dart';
+import 'atajos_vista.dart';
 import 'rutinas_vista.dart';
 
 /// "Mis preferencias": quién eres y cómo te gusta la casa.
@@ -264,6 +265,8 @@ class PreferencesScreen extends StatelessWidget {
                       if (home.esAdmin) ...[
                         const SizedBox(height: 10),
                         SeccionRutinas(home: home),
+                        const SizedBox(height: 10),
+                        SeccionAtajos(home: home),
                       ],
                     ],
 
