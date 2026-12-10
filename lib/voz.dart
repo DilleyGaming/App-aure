@@ -118,7 +118,13 @@ class Voz extends ChangeNotifier {
   }
 
   /// Aplica voz, tono y velocidad antes de hablar.
+  String? _vozPreparada;
+
   Future<void> _prepararVoz() async {
+    // Solo se reconfigura si algo cambió: cada ajuste es una llamada al sistema y retrasa la respuesta.
+    final clave = '$_idiomaVoz|$vozElegida|$tono|$velocidad';
+    if (clave == _vozPreparada) return;
+    _vozPreparada = clave;
     await _habla.setLanguage(_idiomaVoz);
     final nombre = vozElegida;
     if (nombre != null) {
@@ -166,7 +172,7 @@ class Voz extends ChangeNotifier {
       await _oido.listen(
         localeId: _idiomaVoz.replaceAll('-', '_'),
         listenFor: const Duration(seconds: 20),
-        pauseFor: const Duration(seconds: 3),
+        pauseFor: const Duration(seconds: 2),
         onResult: (r) {
           if (r.finalResult) {
             escuchando = false;

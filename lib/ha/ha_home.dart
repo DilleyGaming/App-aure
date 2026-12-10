@@ -255,14 +255,14 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Envía un mensaje y espera la respuesta (null si falla o tarda demasiado).
-  Future<dynamic> _pedir(Map<String, dynamic> mensaje) {
+  Future<dynamic> _pedir(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) {
     final ws = _ws;
     if (ws == null) return Future.value(null);
     final id = ++_siguienteId;
     final c = Completer<dynamic>();
     _esperas[id] = c;
     ws.add(jsonEncode({'id': id, ...mensaje}));
-    return c.future.timeout(const Duration(seconds: 10), onTimeout: () {
+    return c.future.timeout(espera, onTimeout: () {
       _esperas.remove(id);
       return null;
     });
@@ -1093,6 +1093,7 @@ class HaHome extends ChangeNotifier {
   Future<void> _cargarAgente() async {
     final r = await _pedir({'type': 'assist_pipeline/pipeline/list'});
     if (r is! Map) return;
+    _agenteCargado = DateTime.now();
     final preferido = r['preferred_pipeline'];
     for (final p in (r['pipelines'] as List? ?? const [])) {
       if (p is Map && p['id'] == preferido) {
@@ -1110,51 +1111,61 @@ class HaHome extends ChangeNotifier {
   /// se resuelven primero en Home Assistant (instantáneo) y solo lo demás va a la IA.
   bool primeroLocal = false;
 
-  /// Intenta resolver la frase con el asistente de serie. Devuelve null si no la entiende.
-  Future<String?> _probarLocal(String texto) async {
+  DateTime? _agenteCargado;
+
+  /// Relee el asistente preferido si hace rato que no se mira (por si se cambió en Home Assistant).
+  Future<void> _refrescarAgente() async {
+    final antes = _agenteCargado;
+    if (antes == null) {
+      await _cargarAgente();
+    } else if (DateTime.now().difference(antes) > const Duration(minutes: 2)) {
+      _cargarAgente(); // en segundo plano: no hace esperar a esta orden
+    }
+  }
+
+  /// Envía una frase al agente indicado. Va por la conexión abierta (WebSocket), que es
+  /// mucho más rápida que abrir una petición nueva cada vez; si no hay conexión, usa HTTP.
+  Future<Map<String, dynamic>?> _procesar(String texto, {String? agenteId, String? conversacion, required Duration espera}) async {
+    final cuerpo = <String, dynamic>{
+      'text': texto,
+      'language': I18n.i.codigo,
+      if (agenteId != null) 'agent_id': agenteId,
+      if (conversacion != null) 'conversation_id': conversacion,
+    };
+    if (_ws != null) {
+      final r = await _pedir({'type': 'conversation/process', ...cuerpo}, espera: espera);
+      return r is Map ? Map<String, dynamic>.from(r) : null;
+    }
     try {
       final res = await http
-          .post(
-            Uri.parse('$baseUrl/api/conversation/process'),
-            headers: _headers,
-            body: jsonEncode({'text': texto, 'language': I18n.i.codigo, 'agent_id': 'conversation.home_assistant'}),
-          )
-          .timeout(const Duration(seconds: 6));
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final respuesta = data['response'];
-      if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
-      return respuesta['speech']?['plain']?['speech'] as String?;
+          .post(Uri.parse('$baseUrl/api/conversation/process'), headers: _headers, body: jsonEncode(cuerpo))
+          .timeout(espera);
+      return jsonDecode(res.body) as Map<String, dynamic>;
     } catch (_) {
       return null;
     }
   }
 
+  /// Intenta resolver la frase con el asistente de serie (instantáneo). Devuelve null si no la entiende.
+  Future<String?> _probarLocal(String texto) async {
+    final data = await _procesar(texto, agenteId: 'conversation.home_assistant', espera: const Duration(seconds: 5));
+    final respuesta = data?['response'];
+    if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
+    return respuesta['speech']?['plain']?['speech'] as String?;
+  }
+
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
   Future<String> talk(String texto) async {
+    await _refrescarAgente();
     if (agente != null && primeroLocal) {
       final rapida = await _probarLocal(texto);
       if (rapida != null && rapida.trim().isNotEmpty) return rapida;
     }
-    try {
-      final res = await http
-          .post(
-            Uri.parse('$baseUrl/api/conversation/process'),
-            headers: _headers,
-            body: jsonEncode({
-              'text': texto,
-              'language': I18n.i.codigo,
-              if (agente != null) 'agent_id': agente,
-              if (_conversacionId != null) 'conversation_id': _conversacionId,
-            }),
-          )
-          // Una IA grande puede tardar más que el asistente de serie.
-          .timeout(const Duration(seconds: 60));
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      _conversacionId = data['conversation_id'] as String?;
-      final respuesta = data['response']?['speech']?['plain']?['speech'];
-      return (respuesta as String?) ?? t('talk.sinRespuesta');
-    } catch (_) {
-      return t('talk.error');
-    }
+    // Una IA grande puede tardar más que el asistente de serie.
+    final data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
+    if (data == null) return t('talk.error');
+    _conversacionId = data['conversation_id'] as String? ?? _conversacionId;
+    final respuesta = data['response']?['speech']?['plain']?['speech'];
+    return (respuesta as String?) ?? t('talk.sinRespuesta');
   }
 }
