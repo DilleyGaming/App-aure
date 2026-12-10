@@ -1008,6 +1008,91 @@ class HaHome extends ChangeNotifier {
     return lista;
   }
 
+  /// Última orden que resolvió la IA y que se puede guardar como atajo instantáneo.
+  Aprendible? ultimoAprendible;
+
+  static const _dominiosAprendibles = {'light', 'switch', 'fan', 'cover', 'climate', 'media_player', 'input_boolean'};
+
+  Map<String, String> _fotoControlables() => {
+        for (final e in entities.values)
+          if (_dominiosAprendibles.contains(e.domain)) e.id: jsonEncode([e.state, e.attributes['brightness'], e.attributes['rgb_color'], e.attributes['color_temp_kelvin'], e.attributes['current_position'], e.attributes['temperature']]),
+      };
+
+  Future<void> _detectarAprendible(String frase, Map<String, String> antes, String respuesta) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    final despues = _fotoControlables();
+    final cambiadas = [
+      for (final id in despues.keys)
+        if (antes[id] != null && antes[id] != despues[id] && entities[id] != null) entities[id]!,
+    ];
+    if (cambiadas.isEmpty || cambiadas.length > 12) return;
+    ultimoAprendible = Aprendible(frase, cambiadas, respuesta);
+    notifyListeners();
+  }
+
+  /// Guarda la última orden de la IA como atajo: la próxima vez la casa queda igual, al instante.
+  Future<String?> guardarAprendible() async {
+    final a = ultimoAprendible;
+    if (a == null) return null;
+    ultimoAprendible = null;
+    final acciones = <Map<String, dynamic>>[];
+    for (final e in a.entidades) {
+      final at = e.attributes;
+      switch (e.domain) {
+        case 'light':
+          if (!e.isOn) {
+            acciones.add({'action': 'light.turn_off', 'target': {'entity_id': e.id}});
+          } else {
+            final modo = at['color_mode']?.toString();
+            acciones.add({
+              'action': 'light.turn_on',
+              'target': {'entity_id': e.id},
+              'data': {
+                if (at['brightness'] is num) 'brightness': at['brightness'],
+                if (modo == 'color_temp' && at['color_temp_kelvin'] is num) 'color_temp_kelvin': at['color_temp_kelvin'],
+                if (modo != 'color_temp' && modo != 'brightness' && modo != 'onoff' && at['rgb_color'] is List) 'rgb_color': at['rgb_color'],
+              },
+            });
+          }
+        case 'cover':
+          if (at['current_position'] is num) {
+            acciones.add({'action': 'cover.set_cover_position', 'target': {'entity_id': e.id}, 'data': {'position': at['current_position']}});
+          } else {
+            acciones.add({'action': e.state == 'closed' ? 'cover.close_cover' : 'cover.open_cover', 'target': {'entity_id': e.id}});
+          }
+        case 'climate':
+          acciones.add({'action': 'climate.set_hvac_mode', 'target': {'entity_id': e.id}, 'data': {'hvac_mode': e.state}});
+          if (at['temperature'] is num) {
+            acciones.add({'action': 'climate.set_temperature', 'target': {'entity_id': e.id}, 'data': {'temperature': at['temperature']}});
+          }
+        default:
+          final encendido = e.state == 'on' || e.state == 'playing' || e.state == 'idle' || e.state == 'paused';
+          acciones.add({'action': '${e.domain}.turn_${encendido ? 'on' : 'off'}', 'target': {'entity_id': e.id}});
+      }
+    }
+    for (final ac in acciones) {
+      ac['continue_on_error'] = true;
+    }
+    final frase = a.frase.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
+    final normal = normalizarOrden(a.frase);
+    return guardarAutomatizacion('aure_atajo_${DateTime.now().millisecondsSinceEpoch}', {
+      'alias': 'Auré · Atajo · ${a.frase}',
+      'description': 'Aprendido de una orden que resolvió la IA.',
+      'mode': 'parallel',
+      'triggers': [
+        {
+          'trigger': 'conversation',
+          'command': {frase, if (normal.isNotEmpty) normal}.toList(),
+        },
+      ],
+      'conditions': [],
+      'actions': [
+        ...acciones,
+        {'set_conversation_response': a.respuesta.trim().isEmpty ? t('talk.hecho') : a.respuesta.trim()},
+      ],
+    });
+  }
+
   /// Atajos de voz creados desde la app: (id de la automatización, primera frase, entidad).
   List<(String, String, HaEntity)> get atajos {
     final lista = <(String, String, HaEntity)>[];
@@ -1227,15 +1312,30 @@ class HaHome extends ChangeNotifier {
   /// [alPensar] se llama si la respuesta va a tardar (va a la IA y no llega enseguida),
   /// para que la app diga "un momento" mientras tanto.
   Future<String> talk(String texto, {void Function()? alPensar}) async {
+    ultimoAprendible = null;
     await _refrescarAgente();
     if (agente != null && primeroLocal) {
       final rapida = await _probarLocal(texto);
       if (rapida != null && rapida.trim().isNotEmpty) return rapida;
     }
+    // "Aprende que cuando diga X, haz Y": se guarda como atajo instantáneo (solo el propietario).
+    final aprende = RegExp(r'^(?:oye\s+)?(?:aur[eé]\s*,?\s*)?(?:apr[eé]ndete|aprende)\s+que\s+cuando\s+(?:te\s+)?diga\s+(.+?)\s*,?\s+(?:haz|hagas|es|significa|quiero decir|tienes que)\s+(.+)$', caseSensitive: false)
+        .firstMatch(texto.trim().replaceAll(RegExp(r'[¿?¡!.]'), ''));
+    if (aprende != null && esAdmin) {
+      final frase = aprende.group(1)!.replaceAll(RegExp(r'^[«"]|[»"]$'), '').trim();
+      final orden = aprende.group(2)!.trim();
+      final error = await crearAtajo(frases: [frase], ordenes: orden.split(RegExp(r'\s+y (?:luego|después|despues)\s+')));
+      return error ?? 'Aprendido. Cuando digas «$frase», haré: $orden.';
+    }
+    final antes = _fotoControlables();
     // Una IA grande puede tardar más que el asistente de serie.
     final aviso = alPensar == null ? null : Timer(const Duration(milliseconds: 700), alPensar);
     final data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
     aviso?.cancel();
+    if (data != null && esAdmin) {
+      // Lo que la IA ha cambiado en la casa: se puede guardar para que la próxima vez sea instantáneo.
+      unawaited(_detectarAprendible(texto, antes, (data['response']?['speech']?['plain']?['speech'] as String?) ?? ''));
+    }
     if (data == null) return t('talk.error');
     _conversacionId = data['conversation_id'] as String? ?? _conversacionId;
     final respuesta = data['response']?['speech']?['plain']?['speech'];
@@ -1275,5 +1375,13 @@ String normalizarOrden(String frase) {
   });
   // "enciéndela" / "apágalas" -> sin pronombre (Home Assistant no sabe a qué se refiere)
   return f.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+class Aprendible {
+  const Aprendible(this.frase, this.entidades, this.respuesta);
+
+  final String frase;
+  final List<HaEntity> entidades;
+  final String respuesta;
 }
 

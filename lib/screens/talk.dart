@@ -160,6 +160,29 @@ class _TalkViewState extends State<TalkView> {
     });
   }
 
+  /// Si la IA ha cambiado algo de la casa, ofrece guardarlo para que la próxima vez sea instantáneo.
+  Future<void> _ofrecerAprender() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1900));
+    if (!mounted || widget.home.ultimoAprendible == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+      backgroundColor: AureColors.panel,
+      duration: const Duration(seconds: 8),
+      content: Text(t('aprender.oferta'), style: sans(14)),
+      action: SnackBarAction(
+        label: t('aprender.guardar'),
+        textColor: AureColors.dorado,
+        onPressed: () async {
+          final error = await widget.home.guardarAprendible();
+          messenger.showSnackBar(SnackBar(
+            backgroundColor: AureColors.panel,
+            content: Text(error ?? t('aprender.hecho'), style: sans(14)),
+          ));
+        },
+      ),
+    ));
+  }
+
   Future<void> _enviar([String? sugerencia]) async {
     final frase = (sugerencia ?? _texto.text).trim();
     if (frase.isEmpty || _modo == OrbMode.thinking || _modo == OrbMode.speaking) return;
@@ -181,6 +204,7 @@ class _TalkViewState extends State<TalkView> {
     } : null);
     if (!mounted || turno != _turno) return;
     _mostrarRespuesta(respuesta);
+    _ofrecerAprender();
   }
 
   /// Tocar la luz (o el micrófono) para hablar.
