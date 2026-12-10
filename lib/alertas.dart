@@ -17,6 +17,28 @@ class Alertas {
   static bool _notificacionesListas = false;
   static int _siguienteId = 1;
 
+  static HaHome? _casa;
+
+  /// Escucha los avisos que manda Home Assistant (temporizadores, órdenes programadas).
+  static void conectar(HaHome home) {
+    _casa?.dejarDeEscucharEventos(_alEvento);
+    _casa = home;
+    home.escucharEventos(_alEvento);
+  }
+
+  static void desconectar() {
+    _casa?.dejarDeEscucharEventos(_alEvento);
+    _casa = null;
+  }
+
+  static void _alEvento(String tipo, Map<String, dynamic> datos) {
+    if (tipo != 'aure_aviso') return;
+    final texto = datos['texto']?.toString() ?? '';
+    if (texto.trim().isEmpty) return;
+    Reposo.i.despertar();
+    avisar(texto, icono: Icons.timer_outlined);
+  }
+
   static Future<void> iniciar() async {
     try {
       const darwin = DarwinInitializationSettings();

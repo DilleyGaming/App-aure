@@ -319,6 +319,7 @@ class _ShellState extends State<Shell> {
     Atajos.escuchar(_atajo);
     WidgetCasa.escuchar(_atajo);
     PermisosStore.i.conectar(widget.home);
+    Alertas.conectar(widget.home);
     // Cuando llaman al timbre: aviso con la cámara de la entrada en directo.
     VigilanteCasa.alLlamar = (timbre) {
       Reposo.i.despertar();
@@ -346,6 +347,7 @@ class _ShellState extends State<Shell> {
     WidgetCasa.dejarDeEscuchar();
     VigilanteCasa.alLlamar = null;
     PermisosStore.i.desconectar();
+    Alertas.desconectar();
     super.dispose();
   }
 

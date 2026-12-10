@@ -244,6 +244,8 @@ const _textos = <String, List<String>>{
   'talk.idle': ['Toca abajo para hablar con Auré', 'Tap below to talk to Auré', 'المس في الأسفل للتحدث مع أوري'],
   'talk.escucha': ['Te escucho', "I'm listening", 'أنا أستمع'],
   'talk.piensa': ['Pensando…', 'Thinking…', 'أفكّر…'],
+  'talk.cancelar': ['Cancelar', 'Cancel', 'إلغاء'],
+  'talk.cancelado': ['Cancelado.', 'Cancelled.', 'تم الإلغاء.'],
   'talk.habla': ['Auré está respondiendo', 'Auré is answering', 'أوري يجيب'],
   'talk.pregunta': ['¿En qué te ayudo?', 'How can I help?', 'كيف أساعدك؟'],
   'talk.hint': ['Habla con Auré…', 'Talk to Auré…', 'تحدّث مع أوري…'],

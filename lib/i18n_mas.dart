@@ -122,6 +122,8 @@ const textosMas = <String, List<String>>{
   'talk.idle': ['Touchez en bas pour parler à Auré', 'Коснитесь внизу, чтобы поговорить с Auré', 'Auré से बात करने के लिए नीचे छुएँ'],
   'talk.escucha': ['Je vous écoute', 'Слушаю вас', 'मैं सुन रही हूँ'],
   'talk.piensa': ['Je réfléchis…', 'Думаю…', 'सोच रही हूँ…'],
+  'talk.cancelar': ['Annuler', 'Отмена', 'रद्द करें'],
+  'talk.cancelado': ['Annulé.', 'Отменено.', 'रद्द किया।'],
   'talk.habla': ['Auré répond', 'Auré отвечает', 'Auré जवाब दे रही है'],
   'talk.pregunta': ['Que puis-je faire pour vous ?', 'Чем могу помочь?', 'मैं आपकी क्या मदद करूँ?'],
   'talk.hint': ['Parlez à Auré…', 'Скажите Auré…', 'Auré से कहें…'],

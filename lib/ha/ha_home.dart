@@ -346,6 +346,8 @@ class HaHome extends ChangeNotifier {
     // Solicitudes de permiso (solo las recibe el propietario, que es administrador).
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_solicitado'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
+    // Temporizadores y órdenes programadas ("en 30 minutos…"): Home Assistant avisa al terminar.
+    _enviar({'type': 'subscribe_events', 'event_type': 'aure_aviso'});
     _enviar({'type': 'auth/current_user'}, (r) {
       usuarioNombre = r['name'] as String?;
       esAdmin = r['is_admin'] == true;

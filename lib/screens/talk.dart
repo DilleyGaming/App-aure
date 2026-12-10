@@ -144,6 +144,22 @@ class _TalkViewState extends State<TalkView> {
     });
   }
 
+  /// Cada envío tiene su número: si se cancela, la respuesta que llegue tarde se ignora.
+  int _turno = 0;
+
+  void _cancelar() {
+    if (_modo != OrbMode.thinking && _modo != OrbMode.speaking) return;
+    _turno++;
+    _maquina?.cancel();
+    Voz.i.callar();
+    Tacto.confirmar();
+    _ocupar(false);
+    setState(() {
+      _respuesta = t('talk.cancelado');
+      _modo = OrbMode.idle;
+    });
+  }
+
   Future<void> _enviar([String? sugerencia]) async {
     final frase = (sugerencia ?? _texto.text).trim();
     if (frase.isEmpty || _modo == OrbMode.thinking || _modo == OrbMode.speaking) return;
@@ -159,8 +175,11 @@ class _TalkViewState extends State<TalkView> {
       _respuesta = '';
       _modo = OrbMode.thinking;
     });
-    final respuesta = await hablarConAure(widget.home, frase, alPensar: _porVoz ? Voz.i.decirEspera : null);
-    if (!mounted) return;
+    final turno = ++_turno;
+    final respuesta = await hablarConAure(widget.home, frase, alPensar: _porVoz ? () {
+      if (turno == _turno) Voz.i.decirEspera();
+    } : null);
+    if (!mounted || turno != _turno) return;
     _mostrarRespuesta(respuesta);
   }
 
@@ -574,16 +593,27 @@ class _TalkViewState extends State<TalkView> {
                 ),
               ),
               const SizedBox(width: 10),
-              Pressable(
-                label: t('talk.enviar'),
-                onTap: _enviar,
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
-                  child: const Icon(Icons.arrow_upward, color: AureColors.negro),
-                ),
-              ),
+              // Mientras piensa o habla, el botón de enviar pasa a ser "cancelar".
+              Builder(builder: (context) {
+                final ocupado = _modo == OrbMode.thinking || _modo == OrbMode.speaking;
+                return Pressable(
+                  label: ocupado ? t('talk.cancelar') : t('talk.enviar'),
+                  onTap: ocupado ? _cancelar : _enviar,
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ocupado ? AureColors.panel : AureColors.dorado,
+                      border: ocupado ? Border.all(color: AureColors.dorado) : null,
+                    ),
+                    child: Icon(
+                      ocupado ? Icons.stop_rounded : Icons.arrow_upward,
+                      color: ocupado ? AureColors.dorado : AureColors.negro,
+                    ),
+                  ),
+                );
+              }),
             ],
           ),
         ),
