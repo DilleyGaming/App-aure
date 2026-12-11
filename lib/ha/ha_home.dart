@@ -1302,10 +1302,15 @@ class HaHome extends ChangeNotifier {
   }
 
   Future<String?> _intentoLocal(String texto) async {
-    final data = await _procesar(texto, agenteId: 'conversation.home_assistant', espera: const Duration(seconds: 5));
+    // Algunas órdenes (encender la tele y abrir una app) tardan unos segundos: hay que esperarlas,
+    // si no, se reenvían a la IA y acaba diciendo que no puede conectar aunque ya esté hecho.
+    final data = await _procesar(texto, agenteId: 'conversation.home_assistant', espera: const Duration(seconds: 20));
     final respuesta = data?['response'];
     if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
-    return respuesta['speech']?['plain']?['speech'] as String?;
+    final voz = (respuesta['speech']?['plain']?['speech'] as String?)?.trim() ?? '';
+    // Lo ha entendido y hecho, pero sin frase de respuesta: no hay que pasárselo a la IA.
+    if (voz.isEmpty) return t('talk.hecho');
+    return voz;
   }
 
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
