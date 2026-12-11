@@ -1,4 +1,5 @@
 import 'ha/ha_home.dart';
+import 'externos.dart';
 import 'i18n.dart';
 import 'perfil.dart';
 
@@ -125,6 +126,9 @@ Future<String> hablarConAure(HaHome home, String frase,
   // La casa sabe quién habla desde este móvil (para su perfil de Netflix, el saludo…).
   HaHome.nombreHablante = PerfilStore.i.nombre(home);
   HaHome.perfilNetflix = PerfilStore.i.perfilNetflix;
+  // Uber, Glovo, Amazon…: se abren en el móvil con todo preparado.
+  final externo = await Externos.intentar(home, frase);
+  if (externo != null) return externo;
   final rutina = entenderRutina(frase);
   if (rutina == null) return home.talk(frase, alPensar: alPensar, alFrase: alFrase);
   if (!home.esAdmin) return t('rutina.soloPropietario');
