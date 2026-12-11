@@ -115,7 +115,17 @@ class _TalkViewState extends State<TalkView> {
 
   void _mostrarRespuesta(String respuesta) {
     _historial.add((respuesta, true));
-    if (_porVoz) Voz.i.decir(respuesta);
+    if (_porVoz) {
+      final pregunta = respuesta.trim().endsWith('?');
+      Voz.i.decir(respuesta).then((_) async {
+        // Si Auré ha hecho una pregunta ("¿en qué perfil?"), vuelve a escuchar sola para la respuesta.
+        if (!pregunta) return;
+        for (var i = 0; i < 40 && mounted && _modo == OrbMode.speaking; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        if (mounted && !Voz.i.escuchando) _escuchar();
+      });
+    }
     _porVoz = false;
     _buscarCambios();
     setState(() => _modo = OrbMode.speaking);
