@@ -23,6 +23,7 @@ dependencies:
   url_launcher: any
   qr_flutter: any
   mobile_scanner: any
+  audioplayers: any
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo/
+    - assets/sonidos/
   fonts:
     - family: BodoniModa
       fonts:

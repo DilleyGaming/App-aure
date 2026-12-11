@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../costumbres.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
 import '../perfil.dart';
@@ -17,6 +18,7 @@ import '../widgets/breathing_orb.dart';
 import '../widgets/common.dart';
 import '../widgets/device_tile.dart';
 import '../widgets/hoja.dart';
+import 'compra.dart';
 import 'scenes.dart';
 
 /// Abre la conversación a pantalla completa (tablet).
@@ -86,9 +88,21 @@ class _TalkViewState extends State<TalkView> {
     });
   }
 
+  /// La respuesta ha llegado y se ha ido diciendo frase a frase.
+  bool _enDirecto = false;
+
+  void _alPedirEscucha() {
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      if (_modo == OrbMode.speaking) _interrumpir();
+      if (!Voz.i.escuchando && _modo != OrbMode.thinking) _escuchar();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    pedirEscucha.addListener(_alPedirEscucha);
     _foco.addListener(() {
       if (_modo == OrbMode.idle || _modo == OrbMode.listening) {
         setState(() => _modo = _foco.hasFocus ? OrbMode.listening : OrbMode.idle);
@@ -98,6 +112,7 @@ class _TalkViewState extends State<TalkView> {
 
   @override
   void dispose() {
+    pedirEscucha.removeListener(_alPedirEscucha);
     _maquina?.cancel();
     _volver?.cancel();
     if (_ocupada) Reposo.i.liberar();
@@ -113,21 +128,47 @@ class _TalkViewState extends State<TalkView> {
     valor ? Reposo.i.ocupar() : Reposo.i.liberar();
   }
 
-  void _mostrarRespuesta(String respuesta) {
+  void _mostrarRespuesta(String respuesta, {bool despedida = false}) {
+    final enDirecto = _enDirecto;
+    _enDirecto = false;
+    if (respuesta.trim().isEmpty) respuesta = _respuesta;
     _historial.add((respuesta, true));
     if (_porVoz) {
       final pregunta = respuesta.trim().endsWith('?');
-      Voz.i.decir(respuesta).then((_) async {
-        // Si Auré ha hecho una pregunta ("¿en qué perfil?"), vuelve a escuchar sola para la respuesta.
-        if (!pregunta) return;
-        for (var i = 0; i < 40 && mounted && _modo == OrbMode.speaking; i++) {
+      final Future<void> voz;
+      if (enDirecto) {
+        // Ya lo ha ido diciendo mientras llegaba: solo hay que esperar a que acabe.
+        voz = Voz.i.terminado;
+      } else if (!despedida && widget.home.ultimaFueAccion && Voz.i.confirmarConSonido && !pregunta) {
+        voz = Voz.i.pitido();
+      } else {
+        voz = Voz.i.decir(respuesta);
+      }
+      final turno = _turno;
+      voz.then((_) async {
+        // Si Auré ha preguntado algo ("¿en qué perfil?") o está el modo conversación,
+        // vuelve a escuchar sola para que puedas seguir hablando sin tocar nada.
+        if (despedida || (!pregunta && !Voz.i.modoConversacion)) return;
+        for (var i = 0; i < 60 && mounted && _modo == OrbMode.speaking; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
-        if (mounted && !Voz.i.escuchando) _escuchar();
+        if (mounted && turno == _turno && !Voz.i.escuchando && _modo != OrbMode.thinking) {
+          _escuchar(seguir: !pregunta);
+        }
       });
     }
     _porVoz = false;
     _buscarCambios();
+    _ofrecerCostumbre();
+    if (enDirecto) {
+      _maquina?.cancel();
+      setState(() {
+        _respuesta = respuesta;
+        _modo = _foco.hasFocus ? OrbMode.listening : OrbMode.idle;
+      });
+      _ocupar(false);
+      return;
+    }
     setState(() => _modo = OrbMode.speaking);
     var i = 0;
     _maquina?.cancel();
@@ -170,6 +211,50 @@ class _TalkViewState extends State<TalkView> {
     });
   }
 
+  /// Tocar a Auré mientras habla: se calla al momento y te escucha.
+  void _interrumpir() {
+    _turno++;
+    _maquina?.cancel();
+    Voz.i.callar();
+    _enDirecto = false;
+    _ocupar(false);
+    setState(() => _modo = OrbMode.idle);
+  }
+
+  /// Si repites algo a la misma hora varios días, propone hacerlo ella sola.
+  Future<void> _ofrecerCostumbre() async {
+    if (!widget.home.esAdmin) return;
+    await Future<void>.delayed(const Duration(seconds: 4));
+    if (!mounted || widget.home.ultimoAprendible != null || _modo != OrbMode.idle) return;
+    final c = await Costumbres.sugerencia();
+    if (c == null || !mounted) return;
+    await Costumbres.marcarVista(c.orden);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+      backgroundColor: AureColors.panel,
+      duration: const Duration(seconds: 12),
+      content: Text(t('costumbre.oferta', {'o': c.orden, 'h': c.horaTexto}), style: sans(14)),
+      action: SnackBarAction(
+        label: t('costumbre.si'),
+        textColor: AureColors.dorado,
+        onPressed: () async {
+          final error = await widget.home.crearRutina(
+            hora: c.hora,
+            minuto: c.minuto,
+            dias: const [],
+            orden: c.orden,
+            descripcion: '${t('costumbre.cadaDia')} ${c.horaTexto} · ${c.orden}',
+          );
+          messenger.showSnackBar(SnackBar(
+            backgroundColor: AureColors.panel,
+            content: Text(error ?? t('costumbre.hecha', {'h': c.horaTexto}), style: sans(14)),
+          ));
+        },
+      ),
+    ));
+  }
+
   /// Si la IA ha cambiado algo de la casa, ofrece guardarlo para que la próxima vez sea instantáneo.
   Future<void> _ofrecerAprender() async {
     await Future<void>.delayed(const Duration(milliseconds: 1900));
@@ -209,41 +294,92 @@ class _TalkViewState extends State<TalkView> {
       _modo = OrbMode.thinking;
     });
     final turno = ++_turno;
-    final respuesta = await hablarConAure(widget.home, frase, alPensar: _porVoz ? () {
-      if (turno == _turno) Voz.i.decirEspera();
-    } : null);
+    _enDirecto = false;
+    final porVoz = _porVoz;
+    final respuesta = await hablarConAure(
+      widget.home,
+      frase,
+      alPensar: porVoz
+          ? () {
+              if (turno == _turno) Voz.i.decirEspera();
+            }
+          : null,
+      // La respuesta de la IA va llegando frase a frase: se enseña y se dice según llega.
+      alFrase: (trozo) {
+        if (!mounted || turno != _turno) return;
+        _enDirecto = true;
+        if (porVoz) Voz.i.encolar(trozo);
+        setState(() {
+          _modo = OrbMode.speaking;
+          _respuesta = _respuesta.isEmpty ? trozo : '$_respuesta $trozo';
+        });
+      },
+    );
     if (!mounted || turno != _turno) return;
     _mostrarRespuesta(respuesta);
     _ofrecerAprender();
   }
 
+  static final _fin = RegExp(r'^(nada|no nada|nada m[áa]s|eso es todo|ya est[áa]|ya|no|no gracias|vale|ok|okay)$');
+  static final _gracias = RegExp(r'^((muchas )?gracias|vale gracias|perfecto gracias|genial gracias)$');
+
   /// Tocar la luz (o el micrófono) para hablar.
-  Future<void> _escuchar() async {
-    if (_modo == OrbMode.thinking || _modo == OrbMode.speaking) return;
+  /// [seguir]: escucha de continuación tras una respuesta (modo conversación). Es más corta
+  /// y, si no dices nada, deja la pantalla como estaba.
+  Future<void> _escuchar({bool seguir = false}) async {
+    if (_modo == OrbMode.thinking) return;
+    // Tocarla mientras habla la interrumpe y te escucha.
+    if (_modo == OrbMode.speaking) _interrumpir();
     if (Voz.i.escuchando) {
       await Voz.i.dejarDeEscuchar();
       setState(() => _modo = OrbMode.idle);
       return;
     }
-    Tacto.encender();
+    if (!seguir) Tacto.encender();
     _volver?.cancel();
+    final fraseAntes = _frase;
+    final respuestaAntes = _respuesta;
     setState(() {
       _modo = OrbMode.listening;
-      _frase = '…';
-      _respuesta = '';
-      _cambios = [];
+      if (!seguir) {
+        _frase = '…';
+        _respuesta = '';
+        _cambios = [];
+      }
     });
     final ok = await Voz.i.escuchar(
+      durante: seguir ? const Duration(seconds: 8) : const Duration(seconds: 20),
+      silencio: seguir ? const Duration(milliseconds: 1600) : const Duration(seconds: 2),
       alOir: (texto) {
-        if (mounted && texto.isNotEmpty) setState(() => _frase = texto);
+        if (mounted && texto.isNotEmpty) {
+          setState(() {
+            _frase = texto;
+            _respuesta = '';
+            _cambios = [];
+          });
+        }
       },
       alTerminar: (texto) {
         if (!mounted) return;
-        if (texto.trim().isEmpty) {
+        final limpio = texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
+        if (limpio.isEmpty || (seguir && _fin.hasMatch(limpio))) {
+          // Nada más que decir: se queda como estaba, sin hablar.
           setState(() {
             _modo = OrbMode.idle;
-            _frase = null;
+            if (seguir) {
+              _frase = fraseAntes;
+              _respuesta = respuestaAntes;
+            } else {
+              _frase = null;
+            }
           });
+          return;
+        }
+        if (seguir && _gracias.hasMatch(limpio)) {
+          _porVoz = true;
+          _historial.add((texto, false));
+          setState(() => _frase = texto);
+          _mostrarRespuesta(t('costumbre.deNada'), despedida: true);
           return;
         }
         _porVoz = true;
@@ -373,7 +509,14 @@ class _TalkViewState extends State<TalkView> {
           const SizedBox(width: 8),
           Text('AURÉ', style: marca(15, spacing: 6)),
           const Spacer(),
-          if (_historial.isNotEmpty) const SizedBox(width: 48),
+          if (widget.home.entities.containsKey(ListaCompra.entidad))
+            IconButton(
+              tooltip: t('compra.titulo'),
+              onPressed: () => abrirListaCompra(context, widget.home),
+              icon: const Icon(Icons.shopping_basket_outlined, color: AureColors.gris),
+            )
+          else if (_historial.isNotEmpty)
+            const SizedBox(width: 48),
           if (widget.cerrable)
             IconButton(
               tooltip: t('comun.cerrar'),

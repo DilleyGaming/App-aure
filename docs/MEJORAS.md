@@ -29,3 +29,17 @@ Apuntadas el 10/12/2026. Pendiente: confirmar orden con Dani.
 ## Pendiente de datos
 - Ubicación de la casa nueva (pueblo/dirección) para tiempo, amanecer y luz circadiana.
 - Perfil "aure" de Haspeer (Nachete) sin personalidad inmobiliaria.
+
+
+## Apuntadas para más adelante (diciembre 2026)
+- Música por voz: «pon música relajante», «pon la radio», «pon Spotify en la tele», con volumen y pausa por voz.
+- Idioma automático: que Auré conteste en el idioma en que le hablas.
+- NFC (pegatinas para escenas).
+- Series a la carta con Google Assistant SDK («pon el capítulo 1 de Narcos»): necesita la cuenta de Google.
+
+## Hechas en la versión de diciembre
+- Antes de salir («me voy»), no molestar, avisos en la tele, llegar/salir con la ubicación, electrodomésticos,
+  perfiles por persona (Netflix), lista de la compra en la app, voz más natural.
+- Modo conversación, interrumpir tocando, respuesta en directo (frase a frase), «súbela / apágala / otra vez»,
+  varias órdenes en una frase, Auré como asistente del móvil, escenas con una frase, pitido de confirmación,
+  sugerencias de costumbres.

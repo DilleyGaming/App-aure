@@ -66,6 +66,21 @@ def manifiesto():
             '    </application>',
             1,
         )
+    # Auré puede ser el asistente del móvil (botón o gesto del asistente).
+    if "android.intent.action.ASSIST" not in s:
+        s = s.replace(
+            "</activity>",
+            '    <intent-filter>\n'
+            '                <action android:name="android.intent.action.ASSIST"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.VOICE_COMMAND"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '            </intent-filter>\n'
+            '        </activity>',
+            1,
+        )
     if "es.antonborri.home_widget.action.LAUNCH" not in s:
         s = s.replace(
             "</activity>",
@@ -82,6 +97,13 @@ def manifiesto():
 def actividad():
     for p in glob.glob(ruta("android", "app", "src", "main", "**", "MainActivity.*"), recursive=True):
         s = leer(p)
+        # MainActivity propia de Auré (huella + abrirse como asistente), en Kotlin.
+        paquete = re.search(r"^package\s+([\w.]+)", s, re.M)
+        if p.endswith(".kt") and paquete and "aure/asistente" not in s:
+            nuevo = leer(ruta("tool", "android_extra", "kotlin", "MainActivity.kt")).replace("PAQUETE", paquete.group(1))
+            escribir(p, nuevo)
+            print("MainActivity (asistente) lista")
+            continue
         if "FlutterFragmentActivity" in s:
             continue
         s = s.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")

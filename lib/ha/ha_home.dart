@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../costumbres.dart';
 import '../i18n.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
@@ -117,6 +118,28 @@ class HaHome extends ChangeNotifier {
   bool _fueraDeLinea = false;
   bool _cerrado = false;
   String? _conversacionId;
+
+  /// Quién habla desde este móvil (su nombre y su perfil de Netflix), para que la casa lo sepa.
+  static String nombreHablante = '';
+  static int perfilNetflix = 0;
+
+  /// Asistente preferido (para hablar con él "en directo", frase a frase).
+  String? _pipeline;
+
+  /// Respuestas que llegan poco a poco (la IA hablando mientras piensa).
+  final Map<int, void Function(Map<String, dynamic>)> _flujos = {};
+
+  /// Lo último que se ha tocado hablando, para entender "súbela", "apágala", "otra vez"…
+  List<String> _ultimasEntidades = [];
+  String? _ultimaOrden;
+  DateTime? _ultimaVez;
+
+  /// La última respuesta fue una orden sencilla ya hecha ("Encendida"): basta con un pitido.
+  bool ultimaFueAccion = false;
+
+  /// Petición directa por la conexión abierta (para pantallas como la lista de la compra).
+  Future<dynamic> pedirWs(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) =>
+      _pedir(mensaje, espera: espera);
 
   Map<String, String> get _headers => {
         'Authorization': 'Bearer $token',
@@ -299,6 +322,11 @@ class HaHome extends ChangeNotifier {
         _cargarAgente();
         Future<void>.delayed(const Duration(seconds: 3), _cargarPalabra);
       case 'result':
+        final flujoR = _flujos[msg['id']];
+        if (flujoR != null) {
+          if (msg['success'] != true) flujoR({'type': 'error', 'data': msg['error']});
+          return;
+        }
         final espera = _esperas.remove(msg['id']);
         if (espera != null) {
           if (!espera.isCompleted) espera.complete(msg['success'] == true ? (msg['result'] ?? true) : null);
@@ -307,6 +335,12 @@ class HaHome extends ChangeNotifier {
         final cb = _pendientes.remove(msg['id']);
         if (cb != null && msg['success'] == true) cb(msg['result']);
       case 'event':
+        final flujo = _flujos[msg['id']];
+        if (flujo != null) {
+          final ev = msg['event'];
+          if (ev is Map) flujo(Map<String, dynamic>.from(ev));
+          return;
+        }
         final evento = msg['event'];
         if (evento is Map && (evento['event_type'] as String? ?? '').startsWith('aure_')) {
           final datos = Map<String, dynamic>.from((evento['data'] as Map?) ?? {});
@@ -1240,6 +1274,7 @@ class HaHome extends ChangeNotifier {
     if (r is! Map) return;
     _agenteCargado = DateTime.now();
     final preferido = r['preferred_pipeline'];
+    _pipeline = preferido?.toString();
     for (final p in (r['pipelines'] as List? ?? const [])) {
       if (p is Map && p['id'] == preferido) {
         final motor = p['conversation_engine']?.toString();
@@ -1308,21 +1343,249 @@ class HaHome extends ChangeNotifier {
     final respuesta = data?['response'];
     if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
     final voz = (respuesta['speech']?['plain']?['speech'] as String?)?.trim() ?? '';
+    final exitos = respuesta['data']?['success'];
+    if (exitos is List) {
+      final ids = [
+        for (final x in exitos)
+          if (x is Map && x['type'] == 'entity' && x['id'] is String) x['id'] as String,
+      ];
+      if (ids.isNotEmpty) _ultimasEntidades = ids;
+    }
+    _ultimaOrden = texto;
+    _ultimaVez = DateTime.now();
+    final accion = respuesta['response_type'] == 'action_done' && voz.length <= 40 && !voz.endsWith('?');
+    if (accion) {
+      ultimaFueAccion = true;
+      unawaited(Costumbres.anotar(texto));
+    }
     // Lo ha entendido y hecho, pero sin frase de respuesta: no hay que pasárselo a la IA.
     if (voz.isEmpty) return t('talk.hecho');
     return voz;
   }
 
+  // ---------- Hablar con más naturalidad ----------
+
+  /// "Sí", "no", "vale"… solo son para la casa si está esperando una respuesta (por ejemplo,
+  /// "¿lo apago todo?"); si no, son respuestas a la IA y no hay que interceptarlas.
+  static final _confirmacion = RegExp(
+      r'^(s[ií]|no|vale|venga|dale|hazlo|claro|por favor|s[ií] por favor|no gracias|d[ée]jalo|d[ée]jalo as[ií]|no hace falta|ap[áa]galo|ap[áa]galo todo|s[ií] ap[áa]galo|s[ií] ap[áa]galo todo|no lo apagues)$');
+
+  bool get _hayPendiente {
+    final p = entities['input_text.aure_pendiente']?.state ?? '';
+    final partes = p.split('|');
+    if (partes.length < 2) return false;
+    final ts = int.tryParse(partes[1]) ?? 0;
+    return DateTime.now().millisecondsSinceEpoch ~/ 1000 - ts < 180;
+  }
+
+  /// Le dice a la casa quién está hablando (para el perfil de Netflix, el saludo, etc.).
+  void _marcarQuienHabla() {
+    if (!entities.containsKey('input_text.aure_quien_habla')) return;
+    if (nombreHablante.isEmpty && perfilNetflix == 0) return;
+    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    _enviar({
+      'type': 'call_service',
+      'domain': 'input_text',
+      'service': 'set_value',
+      'service_data': {
+        'entity_id': 'input_text.aure_quien_habla',
+        'value': '${nombreHablante.replaceAll('|', ' ')}|$perfilNetflix|$ahora',
+      },
+    });
+  }
+
+  /// "Súbela", "apágala", "más", "otra vez", "y la del salón también": se refiere a lo último.
+  Future<String?> _resolverContexto(String texto) async {
+    final f = texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,;]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()
+        .replaceAll(RegExp(r'^(aur[eé] |oye )'), '').replaceAll(RegExp(r' por favor$'), '');
+    final vez = _ultimaVez;
+    if (vez == null || DateTime.now().difference(vez) > const Duration(minutes: 5)) return null;
+    final orden = _ultimaOrden;
+    if (orden != null && RegExp(r'^(otra vez|repite|rep[íi]telo|hazlo otra vez|lo mismo|de nuevo)$').hasMatch(f)) {
+      return _intentoLocal(orden);
+    }
+    // "y la del salón también" → la misma orden en otro sitio.
+    final otro = RegExp(r'^y (?:en )?(?:la|el|las|los)? ?((?:de|del|en) .+?)(?: tambi[ée]n)?$').firstMatch(f);
+    if (orden != null && otro != null) {
+      final palabras = normalizarOrden(orden).split(' ');
+      if (palabras.length >= 3) {
+        final base = palabras.take(3).join(' ');
+        return _intentoLocal('$base ${otro.group(1)}');
+      }
+    }
+    final ids = _ultimasEntidades.where(entities.containsKey).toList();
+    if (ids.isEmpty) return null;
+    String? accion;
+    if (RegExp(r'^(enci[ée]ndel[ao]s?|ponl[ao]s?|enci[ée]ndel[ao]s? otra vez|vuelve a encenderl[ao]s?)$').hasMatch(f)) {
+      accion = 'on';
+    } else if (RegExp(r'^(ap[áa]gal[ao]s?|qu[íi]tal[ao]s?|ap[áa]gal[ao]s? ya)$').hasMatch(f)) {
+      accion = 'off';
+    } else if (RegExp(r'^(s[úu]bel[ao]s?|s[úu]bel[ao]s? (un poco|m[áa]s)|m[áa]s|m[áa]s (alta|alto|fuerte|luz|brillo|arriba)|un poco m[áa]s|sube un poco|sube m[áa]s)$').hasMatch(f)) {
+      accion = 'mas';
+    } else if (RegExp(r'^(b[áa]jal[ao]s?|b[áa]jal[ao]s? (un poco|m[áa]s)|menos|menos (luz|brillo|volumen)|m[áa]s (baja|bajo|flojo|floja|suave)|un poco menos|baja un poco|baja m[áa]s)$').hasMatch(f)) {
+      accion = 'menos';
+    }
+    if (accion == null) return null;
+    for (final id in ids) {
+      final dominio = id.split('.').first;
+      final e = entities[id]!;
+      Future<void> s(String servicio, [Map<String, dynamic> extra = const {}]) =>
+          service(dominio, servicio, {'entity_id': id, ...extra});
+      switch ((dominio, accion)) {
+        case ('light', 'on'):
+          await s('turn_on');
+        case ('light', 'off'):
+          await s('turn_off');
+        case ('light', 'mas'):
+          await s('turn_on', {'brightness_step_pct': 25});
+        case ('light', 'menos'):
+          await s('turn_on', {'brightness_step_pct': -25});
+        case ('media_player', 'on'):
+          await s('turn_on');
+        case ('media_player', 'off'):
+          await s('turn_off');
+        case ('media_player', 'mas'):
+          await s('volume_up');
+          await s('volume_up');
+        case ('media_player', 'menos'):
+          await s('volume_down');
+          await s('volume_down');
+        case ('cover', 'on' || 'mas'):
+          await s('open_cover');
+        case ('cover', 'off' || 'menos'):
+          await s('close_cover');
+        case ('climate', 'mas' || 'menos'):
+          final actual = (e.attributes['temperature'] as num?)?.toDouble();
+          if (actual != null) await s('set_temperature', {'temperature': actual + (accion == 'mas' ? 1 : -1)});
+        case ('climate', 'on'):
+          await s('turn_on');
+        case ('climate', 'off'):
+          await s('turn_off');
+        case (_, 'on'):
+          await s('turn_on');
+        case (_, 'off'):
+          await s('turn_off');
+        default:
+          return null;
+      }
+    }
+    _ultimaVez = DateTime.now();
+    ultimaFueAccion = true;
+    return t('talk.hecho');
+  }
+
+  /// "Apaga la tele, baja la luz y pon el despertador a las 8": varias órdenes a la vez, en local.
+  static final _verboOrden = RegExp(
+      r'^(enciende|apaga|pon|sube|baja|abre|cierra|activa|desactiva|quita|para|silencia|añade|cambia|programa|despiértame|despiertame|recuérdame|recuerdame|avísame|avisame|cancela)\b');
+
+  List<String>? _partirOrdenes(String texto) {
+    final trozos = texto
+        .split(RegExp(r'\s*,\s*|\s+y luego\s+|\s+y despu[ée]s\s+|\s+luego\s+|\s+y\s+', caseSensitive: false))
+        .map((p) => normalizarOrden(p))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (trozos.length < 2 || trozos.length > 6) return null;
+    if (!trozos.every(_verboOrden.hasMatch)) return null;
+    return trozos;
+  }
+
+  /// La IA respondiendo "en directo": cada frase se entrega en cuanto está escrita,
+  /// para que Auré empiece a hablar sin esperar a la respuesta entera.
+  Future<Map<String, dynamic>?> _procesarEnVivo(String texto,
+      {required void Function(String frase) alFrase, required Duration espera}) async {
+    final ws = _ws;
+    final pipeline = _pipeline;
+    if (ws == null || pipeline == null) return null;
+    final id = ++_siguienteId;
+    final hecho = Completer<Map<String, dynamic>?>();
+    var pendiente = '';
+    void soltar({bool todo = false}) {
+      while (true) {
+        final m = RegExp(r'^(.+?[.!?…:])\s+', dotAll: true).firstMatch(pendiente);
+        if (m == null) break;
+        final frase = m.group(1)!.trim();
+        pendiente = pendiente.substring(m.end);
+        if (frase.isNotEmpty) alFrase(frase);
+      }
+      if (todo && pendiente.trim().isNotEmpty) {
+        alFrase(pendiente.trim());
+        pendiente = '';
+      }
+    }
+
+    _flujos[id] = (ev) {
+      final tipo = ev['type'];
+      final datos = ev['data'];
+      if (tipo == 'intent-progress' && datos is Map) {
+        final delta = datos['chat_log_delta'];
+        if (delta is Map) {
+          if (delta['role'] == 'assistant' && pendiente.trim().isNotEmpty) soltar(todo: true);
+          final trozo = delta['content'];
+          if (trozo is String && trozo.isNotEmpty) {
+            pendiente += trozo;
+            soltar();
+          }
+        }
+      } else if (tipo == 'intent-end') {
+        soltar(todo: true);
+        final salida = datos is Map ? datos['intent_output'] : null;
+        if (!hecho.isCompleted) hecho.complete(salida is Map ? Map<String, dynamic>.from(salida) : null);
+      } else if (tipo == 'error' || tipo == 'run-end') {
+        if (!hecho.isCompleted) hecho.complete(null);
+      }
+    };
+    ws.add(jsonEncode({
+      'id': id,
+      'type': 'assist_pipeline/run',
+      'start_stage': 'intent',
+      'end_stage': 'intent',
+      'input': {'text': texto},
+      'pipeline': pipeline,
+      if (_conversacionId != null) 'conversation_id': _conversacionId,
+    }));
+    final r = await hecho.future.timeout(espera, onTimeout: () => null);
+    // Deja de escuchar esta respuesta un poco después (pueden llegar los últimos avisos).
+    Timer(const Duration(seconds: 5), () => _flujos.remove(id));
+    return r;
+  }
+
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
   /// [alPensar] se llama si la respuesta va a tardar (va a la IA y no llega enseguida),
   /// para que la app diga "un momento" mientras tanto.
-  Future<String> talk(String texto, {void Function()? alPensar}) async {
+  Future<String> talk(String texto, {void Function()? alPensar, void Function(String frase)? alFrase}) async {
     ultimoAprendible = null;
+    ultimaFueAccion = false;
+    _marcarQuienHabla();
     await _refrescarAgente();
-    if (agente != null && primeroLocal) {
+    final contexto = await _resolverContexto(texto);
+    if (contexto != null) return contexto;
+    final limpio = texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
+    final esConfirmacion = _confirmacion.hasMatch(limpio);
+    var prefijo = '';
+    if (agente != null && primeroLocal && (!esConfirmacion || _hayPendiente)) {
       final rapida = await _probarLocal(texto);
       if (rapida != null && rapida.trim().isNotEmpty) return rapida;
+      final partes = _partirOrdenes(texto);
+      if (partes != null) {
+        final resultados = await Future.wait(partes.map(_intentoLocal));
+        final hechas = <String>[];
+        final faltan = <String>[];
+        for (var i = 0; i < partes.length; i++) {
+          final r = resultados[i];
+          r == null ? faltan.add(partes[i]) : hechas.add(r);
+        }
+        if (hechas.isNotEmpty && faltan.isEmpty) {
+          ultimaFueAccion = hechas.length > 1 || ultimaFueAccion;
+          return hechas.length > 2 ? t('talk.hechoVarias', {'n': '${hechas.length}'}) : hechas.join(' ');
+        }
+        if (hechas.isNotEmpty) {
+          // Lo que no ha sabido hacer al momento se lo pide a la IA.
+          prefijo = '${hechas.join(' ')} ';
+          texto = faltan.join(' y ');
+        }
+      }
     }
+    ultimaFueAccion = false;
     // "Aprende que cuando diga X, haz Y": se guarda como atajo instantáneo (solo el propietario).
     final aprende = RegExp(r'^(?:oye\s+)?(?:aur[eé]\s*,?\s*)?(?:apr[eé]ndete|aprende)\s+que\s+cuando\s+(?:te\s+)?diga\s+(.+?)\s*,?\s+(?:haz|hagas|es|significa|quiero decir|tienes que)\s+(.+)$', caseSensitive: false)
         .firstMatch(texto.trim().replaceAll(RegExp(r'[¿?¡!.]'), ''));
@@ -1335,16 +1598,29 @@ class HaHome extends ChangeNotifier {
     final antes = _fotoControlables();
     // Una IA grande puede tardar más que el asistente de serie.
     final aviso = alPensar == null ? null : Timer(const Duration(milliseconds: 700), alPensar);
-    final data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
+    var enDirecto = false;
+    Map<String, dynamic>? data;
+    if (alFrase != null && agente != null) {
+      if (prefijo.isNotEmpty) alFrase(prefijo.trim());
+      data = await _procesarEnVivo(texto, espera: const Duration(seconds: 60), alFrase: (frase) {
+        aviso?.cancel();
+        enDirecto = true;
+        alFrase(frase);
+      });
+    }
+    // Si el asistente no sabe responder "en directo", se le pregunta de la forma de siempre.
+    if (data == null && !enDirecto) {
+      data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
+    }
     aviso?.cancel();
     if (data != null && esAdmin) {
       // Lo que la IA ha cambiado en la casa: se puede guardar para que la próxima vez sea instantáneo.
       unawaited(_detectarAprendible(texto, antes, (data['response']?['speech']?['plain']?['speech'] as String?) ?? ''));
     }
-    if (data == null) return t('talk.error');
+    if (data == null) return enDirecto ? '' : t('talk.error');
     _conversacionId = data['conversation_id'] as String? ?? _conversacionId;
     final respuesta = data['response']?['speech']?['plain']?['speech'];
-    return (respuesta as String?) ?? t('talk.sinRespuesta');
+    return prefijo + ((respuesta as String?) ?? t('talk.sinRespuesta'));
   }
 }
 

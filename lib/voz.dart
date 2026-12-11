@@ -1,11 +1,16 @@
 import 'dart:math';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'i18n.dart';
+
+/// Alguien ha pedido hablar con Auré (botón del asistente, widget, acceso directo):
+/// la pantalla de Auré escucha en cuanto lo ve.
+final pedirEscucha = ValueNotifier<int>(0);
 
 /// La voz de Auré en la app: escuchar por el micrófono y responder en voz alta.
 class Voz extends ChangeNotifier {
@@ -29,6 +34,14 @@ class Voz extends ChangeNotifier {
   double tono = 1.0;
   double velocidad = 0.5;
 
+  /// Tras contestar, sigue escuchando unos segundos para poder seguir hablando sin tocar nada.
+  bool modoConversacion = true;
+
+  /// Las órdenes sencillas ("enciende la luz") se confirman con un sonido en vez de con una frase.
+  bool confirmarConSonido = true;
+
+  final AudioPlayer _sonido = AudioPlayer();
+
   String get _idiomaVoz => switch (I18n.i.idioma) {
         Idioma.es => 'es-ES',
         Idioma.en => 'en-GB',
@@ -43,6 +56,18 @@ class Voz extends ChangeNotifier {
     vozElegida = await _almacen.read(key: 'voz_nombre');
     tono = double.tryParse(await _almacen.read(key: 'voz_tono') ?? '') ?? 1.0;
     velocidad = double.tryParse(await _almacen.read(key: 'voz_velocidad') ?? '') ?? 0.5;
+    modoConversacion = (await _almacen.read(key: 'modo_conversacion')) != '0';
+    confirmarConSonido = (await _almacen.read(key: 'confirmar_sonido')) != '0';
+    try {
+      await _sonido.setReleaseMode(ReleaseMode.stop);
+      await _sonido.setPlayerMode(PlayerMode.lowLatency);
+    } catch (_) {}
+    // La primera vez elige sola la voz más natural del móvil (las de Google "con internet").
+    if (vozElegida == null && await _almacen.read(key: 'voz_auto') == null) {
+      await _almacen.write(key: 'voz_auto', value: '1');
+      final natural = await _vozMasNatural();
+      if (natural != null) await elegirVoz(natural.$1, natural.$2);
+    }
     try {
       await _habla.setSpeechRate(velocidad);
       await _habla.setPitch(tono);
@@ -67,6 +92,40 @@ class Voz extends ChangeNotifier {
     } catch (_) {
       // Sin voz en este dispositivo: la app sigue funcionando por escrito.
     }
+  }
+
+  Future<(String, String)?> _vozMasNatural() async {
+    final todas = await voces();
+    final region = _idiomaVoz.toLowerCase();
+    final buenas = todas.where((v) => v.$1.contains('network') && v.$2.toLowerCase().replaceAll('_', '-') == region).toList();
+    if (buenas.isEmpty) return null;
+    // Las voces femeninas de Google para España suelen ser la "a" y la "c".
+    for (final preferida in ['x-eea-network', 'x-eec-network']) {
+      for (final v in buenas) {
+        if (v.$1.contains(preferida)) return v;
+      }
+    }
+    return buenas.first;
+  }
+
+  Future<void> cambiarModoConversacion(bool valor) async {
+    modoConversacion = valor;
+    notifyListeners();
+    await _almacen.write(key: 'modo_conversacion', value: valor ? '1' : '0');
+  }
+
+  Future<void> cambiarConfirmarConSonido(bool valor) async {
+    confirmarConSonido = valor;
+    notifyListeners();
+    await _almacen.write(key: 'confirmar_sonido', value: valor ? '1' : '0');
+  }
+
+  /// Sonido suave de "hecho".
+  Future<void> pitido() async {
+    try {
+      await _sonido.stop();
+      await _sonido.play(AssetSource('sonidos/hecho.wav'), volume: 0.7);
+    } catch (_) {}
   }
 
   Future<void> cambiarResponderEnVoz(bool valor) async {
@@ -167,6 +226,8 @@ class Voz extends ChangeNotifier {
   Future<bool> escuchar({
     required void Function(String texto) alOir,
     required void Function(String texto) alTerminar,
+    Duration durante = const Duration(seconds: 20),
+    Duration silencio = const Duration(seconds: 2),
   }) async {
     if (!await _prepararOido()) return false;
     await callar();
@@ -175,8 +236,8 @@ class Voz extends ChangeNotifier {
     try {
       await _oido.listen(
         localeId: _idiomaVoz.replaceAll('-', '_'),
-        listenFor: const Duration(seconds: 20),
-        pauseFor: const Duration(seconds: 2),
+        listenFor: durante,
+        pauseFor: silencio,
         onResult: (r) {
           if (r.finalResult) {
             escuchando = false;
@@ -258,7 +319,25 @@ class Voz extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> _cola = Future.value();
+  int _generacion = 0;
+
+  /// Dice una frase detrás de la anterior (para ir hablando mientras la IA sigue escribiendo).
+  Future<void> encolar(String frase) {
+    final gen = _generacion;
+    _cola = _cola.then((_) async {
+      if (gen != _generacion) return;
+      await decir(frase);
+    });
+    return _cola;
+  }
+
+  /// Espera a que termine todo lo que tiene pendiente de decir.
+  Future<void> get terminado => _cola;
+
   Future<void> callar() async {
+    _generacion++;
+    _cola = Future.value();
     _espera = null;
     try {
       await _habla.stop();

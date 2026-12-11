@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/services.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 import 'i18n.dart';
@@ -34,6 +35,30 @@ class Atajos {
       await actualizar();
       I18n.alCambiar = actualizar;
     } catch (_) {}
+    await _asistente();
+  }
+
+  /// Auré como asistente del móvil: al mantener pulsado el botón de inicio (o el gesto del
+  /// asistente), Android abre Auré y se pone a escuchar.
+  static Future<void> _asistente() async {
+    try {
+      if (!Platform.isAndroid) return;
+      const canal = MethodChannel('aure/asistente');
+      canal.setMethodCallHandler((llamada) async {
+        if (llamada.method == 'escuchar') _recibir('hablar');
+        return null;
+      });
+      if (await canal.invokeMethod<bool>('abiertoComoAsistente') == true) _recibir('hablar');
+    } catch (_) {}
+  }
+
+  static void _recibir(String tipo) {
+    final m = _manejador;
+    if (m != null) {
+      m(tipo);
+    } else {
+      _pendiente = tipo;
+    }
   }
 
   /// Vuelve a poner los textos (por ejemplo, al cambiar de idioma).

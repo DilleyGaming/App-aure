@@ -1,5 +1,6 @@
 import 'ha/ha_home.dart';
 import 'i18n.dart';
+import 'perfil.dart';
 
 /// Una rutina entendida en una frase: "todos los días a las 7 sube las persianas".
 class RutinaDicha {
@@ -119,9 +120,13 @@ RutinaDicha? entenderRutina(String frase) {
 }
 
 /// Habla con Auré. Si la frase es una rutina, la crea en la casa; si no, se la pasa al asistente.
-Future<String> hablarConAure(HaHome home, String frase, {void Function()? alPensar}) async {
+Future<String> hablarConAure(HaHome home, String frase,
+    {void Function()? alPensar, void Function(String frase)? alFrase}) async {
+  // La casa sabe quién habla desde este móvil (para su perfil de Netflix, el saludo…).
+  HaHome.nombreHablante = PerfilStore.i.nombre(home);
+  HaHome.perfilNetflix = PerfilStore.i.perfilNetflix;
   final rutina = entenderRutina(frase);
-  if (rutina == null) return home.talk(frase, alPensar: alPensar);
+  if (rutina == null) return home.talk(frase, alPensar: alPensar, alFrase: alFrase);
   if (!home.esAdmin) return t('rutina.soloPropietario');
   final error = await home.crearRutina(
     hora: rutina.hora,

@@ -17,6 +17,7 @@ import '../resumen_manana.dart';
 import '../sesion.dart';
 import '../widget_casa.dart';
 import '../theme.dart';
+import '../voz.dart';
 import '../widgets/breathing_orb.dart';
 import '../widgets/aure_icon.dart';
 import '../widgets/common.dart';
@@ -354,8 +355,9 @@ class _ShellState extends State<Shell> {
   /// Acceso directo desde el icono de la app o desde el widget de la pantalla de inicio.
   void _atajo(String tipo) {
     if (tipo == 'hablar') {
-      // Vuelve a Auré, lista para hablar.
+      // Vuelve a Auré y se pone a escuchar.
       if (_paginasMovil.hasClients) _irMovil(0);
+      pedirEscucha.value++;
       return;
     }
     for (final e in escenasAure) {

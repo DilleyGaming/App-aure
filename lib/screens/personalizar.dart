@@ -67,11 +67,113 @@ class SeccionPersonalizar extends StatelessWidget {
                 Voz.i.vozElegida == null ? t('pers.vozDefecto') : t('pers.vozPropia'),
                 () => abrirElegirVoz(context),
               ),
+              _linea(),
+              _fila(
+                Icons.live_tv_outlined,
+                t('pers.netflix'),
+                perfil.perfilNetflix == 0
+                    ? t('pers.netflixPreguntar')
+                    : t('pers.netflixN', {'n': '${perfil.perfilNetflix}'}),
+                () => _elegirNetflix(context),
+              ),
+              _linea(),
+              _interruptor(
+                Icons.forum_outlined,
+                t('pers.conversacion'),
+                t('pers.conversacionSub'),
+                Voz.i.modoConversacion,
+                Voz.i.cambiarModoConversacion,
+              ),
+              _linea(),
+              _interruptor(
+                Icons.notifications_active_outlined,
+                t('pers.sonido'),
+                t('pers.sonidoSub'),
+                Voz.i.confirmarConSonido,
+                (v) {
+                  Voz.i.cambiarConfirmarConSonido(v);
+                  if (v) Voz.i.pitido();
+                },
+              ),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _interruptor(IconData icono, String titulo, String sub, bool valor, ValueChanged<bool> cambiar) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
+      child: Row(
+        children: [
+          Icon(icono, color: AureColors.dorado),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo, style: sans(16, weight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(sub, style: sans(13, color: AureColors.gris)),
+              ],
+            ),
+          ),
+          Switch(value: valor, activeColor: AureColors.dorado, onChanged: (v) {
+            Tacto.toque();
+            cambiar(v);
+          }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _elegirNetflix(BuildContext context) async {
+    final perfil = PerfilStore.i;
+    await abrirHoja<void>(context, builder: (hoja) {
+      Widget opcion(int n, String titulo) {
+        final activa = perfil.perfilNetflix == n;
+        return Pressable(
+          label: titulo,
+          onTap: () async {
+            Tacto.toque();
+            await perfil.cambiarPerfilNetflix(n);
+            if (hoja.mounted) Navigator.of(hoja).pop();
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: aureCard(active: activa, radius: 16),
+            child: Row(
+              children: [
+                Icon(activa ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: activa ? AureColors.dorado : AureColors.grisOscuro, size: 20),
+                const SizedBox(width: 12),
+                Expanded(child: Text(titulo, style: sans(15))),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AsaHoja(),
+            const SizedBox(height: 6),
+            Text(t('pers.netflix'), style: serif(26)),
+            const SizedBox(height: 4),
+            Text(t('pers.netflixAyuda'), style: sans(13, color: AureColors.gris)),
+            const SizedBox(height: 14),
+            opcion(0, t('pers.netflixPreguntar')),
+            for (var n = 1; n <= 5; n++) opcion(n, t('pers.netflixN', {'n': '$n'})),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _linea() => const Divider(height: 1, indent: 58, color: AureColors.linea);

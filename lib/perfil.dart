@@ -47,6 +47,7 @@ class PerfilStore extends ChangeNotifier {
     _elegido = await _almacen.read(key: 'perfil_activo');
     invitado = (await _almacen.read(key: 'modo_invitado')) == '1';
     I18n.nombreAsistente = await _almacen.read(key: 'nombre_asistente');
+    perfilNetflix = int.tryParse(await _almacen.read(key: 'perfil_netflix') ?? '') ?? 0;
     await _cargarPrefs();
     notifyListeners();
   }
@@ -61,6 +62,15 @@ class PerfilStore extends ChangeNotifier {
   }
 
   /// Cambia cómo te llama Auré. Vacío = volver al nombre de Home Assistant.
+  /// Su perfil de Netflix en la tele (1 = el primero de arriba; 0 = que pregunte).
+  int perfilNetflix = 0;
+
+  Future<void> cambiarPerfilNetflix(int valor) async {
+    perfilNetflix = valor;
+    notifyListeners();
+    await _almacen.write(key: 'perfil_netflix', value: '$valor');
+  }
+
   Future<void> cambiarApodo(String valor) async {
     final limpio = valor.trim();
     apodo = limpio.isEmpty ? null : limpio;
