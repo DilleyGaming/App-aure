@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ha/ha_home.dart';
+import '../actualizar.dart';
 import '../i18n.dart';
 import '../pantalla.dart';
 import '../perfil.dart';
@@ -349,6 +350,10 @@ class PreferencesScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+
+                    // Versión de la app
+                    const SizedBox(height: 32),
+                    const _Version(),
                   ],
                 ),
               ),
@@ -377,6 +382,78 @@ class PreferencesScreen extends StatelessWidget {
           border: Border.all(color: AureColors.linea),
         ),
         child: Text(texto, style: sans(14, color: activa ? AureColors.negro : AureColors.crema)),
+      ),
+    );
+  }
+}
+
+/// Qué versión de Auré tienes y botón para buscar actualizaciones.
+class _Version extends StatefulWidget {
+  const _Version();
+
+  @override
+  State<_Version> createState() => _VersionState();
+}
+
+class _VersionState extends State<_Version> {
+  String _version = '';
+  bool _buscando = false;
+  String? _estado;
+
+  @override
+  void initState() {
+    super.initState();
+    Actualizar.versionInstalada().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
+  }
+
+  Future<void> _buscar() async {
+    Tacto.toque();
+    setState(() {
+      _buscando = true;
+      _estado = null;
+    });
+    final r = await Actualizar.comprobar(context, forzar: true);
+    if (!mounted) return;
+    setState(() {
+      _buscando = false;
+      _estado = r == 'ultima' ? t('version.ultima') : r == 'error' ? t('version.error') : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+      decoration: aureCard(radius: 18),
+      child: Row(
+        children: [
+          aureLogo(size: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('version.titulo', {'v': _version.isEmpty ? '…' : _version}), style: sans(16, weight: FontWeight.w500)),
+                Text(_estado ?? t('version.sub'), style: sans(13, color: AureColors.gris)),
+              ],
+            ),
+          ),
+          _buscando
+              ? const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AureColors.dorado),
+                  ),
+                )
+              : TextButton(
+                  onPressed: _buscar,
+                  child: Text(t('version.buscar'), style: sans(14, color: AureColors.dorado)),
+                ),
+        ],
       ),
     );
   }

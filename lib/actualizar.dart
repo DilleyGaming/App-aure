@@ -22,23 +22,39 @@ class Actualizar {
   static bool _avisado = false;
 
   /// Comprueba si hay versión nueva y, si la hay, enseña el aviso (una vez por sesión).
-  static Future<void> comprobar(BuildContext context) async {
-    if (_avisado) return;
+  /// [forzar]: desde Ajustes, aunque ya se haya avisado. Devuelve 'nueva', 'ultima' o 'error'.
+  static Future<String> comprobar(BuildContext context, {bool forzar = false}) async {
+    if (_avisado && !forzar) return 'nueva';
     try {
-      if (!Platform.isAndroid) return;
+      if (!Platform.isAndroid) return 'ultima';
       final info = await PackageInfo.fromPlatform();
       final actual = int.tryParse(info.buildNumber) ?? 0;
-      final res = await http.get(Uri.parse(_direccion)).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return;
+      // Sin caché, para ver la última al momento.
+      final res = await http
+          .get(Uri.parse('$_direccion?t=${DateTime.now().millisecondsSinceEpoch}'))
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return 'error';
       final datos = jsonDecode(res.body) as Map<String, dynamic>;
       final ultima = (datos['build'] as num?)?.toInt() ?? 0;
       final url = datos['url'] as String?;
-      if (ultima <= actual || url == null) return;
+      if (ultima <= actual || url == null) return 'ultima';
       _avisado = true;
-      if (!context.mounted) return;
+      if (!context.mounted) return 'nueva';
       await _mostrar(context, (datos['nombre'] ?? '').toString(), url);
+      return 'nueva';
     } catch (_) {
       // Sin internet o sin datos: no pasa nada, se mira la próxima vez.
+      return 'error';
+    }
+  }
+
+  /// "1.0.27" de la app instalada.
+  static Future<String> versionInstalada() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.version;
+    } catch (_) {
+      return '';
     }
   }
 
