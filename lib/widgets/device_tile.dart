@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../acento.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
+import '../screens/mando_tele.dart';
 import '../theme.dart';
 import '../utils.dart';
 import 'aure_icon.dart';
@@ -322,7 +323,24 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
           e,
           AureIcono.musica,
           detalle,
-          derecha: Pressable(
+          derecha: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_esTele(e)) ...[
+              Pressable(
+                label: t('mando.titulo'),
+                onTap: () {
+                  Tacto.toque();
+                  abrirMandoTele(context, _home);
+                },
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.panelAlto),
+                  child: const Icon(Icons.settings_remote_outlined, color: AureColors.dorado),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Pressable(
             label: sonando ? t('musica.pausar') : t('musica.reproducir'),
             onTap: () {
               Tacto.encender();
@@ -336,6 +354,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
               child: Icon(sonando ? Icons.pause : Icons.play_arrow, color: sonando ? AureColors.negro : AureColors.dorado),
             ),
           ),
+          ]),
         ),
         if (e.attributes.containsKey('volume_level'))
           Row(
@@ -359,6 +378,14 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
           ),
       ],
     );
+  }
+
+  /// Es la tele que tiene mando (para enseñar el botón del mando).
+  bool _esTele(HaEntity e) {
+    final mando = _home.mandoTele;
+    if (mando == null) return false;
+    final base = mando.id.split('.').last;
+    return e.id.split('.').last.startsWith(base) || e.attributes['device_class'] == 'tv';
   }
 
   Widget _boton(IconData icono, String texto, VoidCallback onTap) {

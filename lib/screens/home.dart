@@ -9,6 +9,8 @@ import '../i18n.dart';
 import '../pantalla.dart';
 import '../perfil.dart';
 import '../theme.dart';
+import '../uso.dart';
+import '../widgets/device_tile.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
 import '../widgets/fondo.dart';
@@ -153,6 +155,23 @@ class HomeTab extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             AccesosCasa(home: home),
+            // Lo que sueles usar a esta hora, arriba y a mano.
+            if (!PerfilStore.i.invitado) ...[
+              for (final (i, id) in Uso.i
+                  .paraAhora()
+                  .where((id) => home.devices.any((d) => d.id == id))
+                  .indexed) ...[
+                if (i == 0) ...[
+                  const SizedBox(height: 26),
+                  Text(t('inicio.paraTi'), style: serif(22)),
+                  const SizedBox(height: 12),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DeviceTile(key: ValueKey('parati-$id'), entity: home.entities[id]!, home: home),
+                ),
+              ],
+            ],
             const SizedBox(height: 26),
             Text(t('nav.escenas'), style: serif(22)),
             const SizedBox(height: 12),

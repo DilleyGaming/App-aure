@@ -13,6 +13,7 @@ import '../rutinas.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../voz.dart';
+import '../widgets/tarjeta_respuesta.dart';
 import '../widgets/avisos.dart';
 import '../widgets/breathing_orb.dart';
 import '../widgets/common.dart';
@@ -599,6 +600,8 @@ class _TalkViewState extends State<TalkView> {
                   ),
                 ),
         ),
+        if (_modo != OrbMode.thinking && _respuesta.isNotEmpty && _frase != null)
+          TarjetaRespuesta(key: ValueKey('tarjeta-$_frase'), home: widget.home, frase: _frase!),
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../ha/ha_home.dart';
 import '../i18n.dart';
+import 'mando_tele.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
@@ -121,8 +122,13 @@ class AccesosCasa extends StatelessWidget {
             ),
           ),
         );
+    final hayTele = home.mandoTele != null;
     return Row(
       children: [
+        if (hayTele) ...[
+          acceso(Icons.settings_remote_outlined, t('mando.titulo'), () => abrirMandoTele(context, home)),
+          const SizedBox(width: 10),
+        ],
         if (hayMusica) ...[
           acceso(Icons.queue_music_outlined, t('musica.titulo'), () => abrirMusica(context, home)),
           const SizedBox(width: 10),

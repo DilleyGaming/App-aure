@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../costumbres.dart';
 import '../i18n.dart';
+import '../uso.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
 class HaEntity {
@@ -592,6 +593,8 @@ class HaHome extends ChangeNotifier {
   // ---------- Acciones ----------
 
   Future<void> service(String domain, String service, Map<String, dynamic> data) async {
+    final objetivo = data['entity_id'];
+    if (objetivo is String) Uso.i.anotar(objetivo);
     try {
       await http
           .post(
@@ -604,6 +607,66 @@ class HaHome extends ChangeNotifier {
       // Si falla, el estado real llegará al reconectar.
     }
     if (_ws == null) await _cargarEstados();
+  }
+
+  /// Orden al momento: sale por la conexión que ya está abierta y no espera respuesta.
+  /// Es lo que usa el mando de la tele para que cada pulsación sea instantánea.
+  void ya(String domain, String service, Map<String, dynamic> data) {
+    final objetivo = data['entity_id'];
+    if (objetivo is String) Uso.i.anotar(objetivo);
+    if (_ws == null) {
+      this.service(domain, service, data);
+      return;
+    }
+    _enviar({'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data});
+  }
+
+  /// El mando de la tele (Android TV / Google TV), si la casa tiene uno.
+  HaEntity? get mandoTele {
+    HaEntity? mejor;
+    for (final e in entities.values) {
+      if (e.domain != 'remote' || e.state == 'unavailable') continue;
+      if (soloAreas != null && !soloAreas!.contains(areaOf(e.id))) continue;
+      if (mejor == null || e.attributes.containsKey('current_activity')) mejor = e;
+    }
+    return mejor;
+  }
+
+  /// La tele que va con ese mando (la misma, vista como reproductor).
+  HaEntity? teleDelMando(HaEntity mando) {
+    final base = mando.id.split('.').last;
+    final candidatos = entities.values.where((e) => e.domain == 'media_player' && e.state != 'unavailable').toList();
+    for (final e in candidatos) {
+      if (e.id.split('.').last.startsWith(base) && !e.name.contains('(Cast)') && e.id != 'media_player.$base') return e;
+    }
+    for (final e in candidatos) {
+      if (e.id.split('.').last.startsWith(base) && !e.name.contains('(Cast)')) return e;
+    }
+    return candidatos.where((e) => !e.name.contains('(Cast)')).firstOrNull;
+  }
+
+  /// Lo que está sonando o viéndose en esa tele por Cast (título, portada), si lo hay.
+  HaEntity? castDelMando(HaEntity mando) {
+    final base = mando.id.split('.').last;
+    for (final e in entities.values) {
+      if (e.domain == 'media_player' && e.id.split('.').last.startsWith(base) && e.name.contains('(Cast)')) return e;
+    }
+    return null;
+  }
+
+  /// Pide algo a la casa y devuelve la respuesta de la acción (previsión del tiempo, agenda…).
+  Future<Map<String, dynamic>?> accionConRespuesta(String domain, String service,
+      {Map<String, dynamic> datos = const {}, Map<String, dynamic>? objetivo}) async {
+    final r = await _pedir({
+      'type': 'call_service',
+      'domain': domain,
+      'service': service,
+      'service_data': datos,
+      if (objetivo != null) 'target': objetivo,
+      'return_response': true,
+    });
+    if (r is Map && r['response'] is Map) return Map<String, dynamic>.from(r['response'] as Map);
+    return null;
   }
 
   /// Enciende o apaga, actualizando la pantalla al instante.
@@ -1349,7 +1412,10 @@ class HaHome extends ChangeNotifier {
         for (final x in exitos)
           if (x is Map && x['type'] == 'entity' && x['id'] is String) x['id'] as String,
       ];
-      if (ids.isNotEmpty) _ultimasEntidades = ids;
+      if (ids.isNotEmpty) {
+        _ultimasEntidades = ids;
+        ids.forEach(Uso.i.anotar);
+      }
     }
     _ultimaOrden = texto;
     _ultimaVez = DateTime.now();

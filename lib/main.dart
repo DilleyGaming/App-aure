@@ -21,6 +21,7 @@ import 'screens/modo.dart';
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
+import 'uso.dart';
 import 'voz.dart';
 import 'widgets/breathing_orb.dart';
 import 'widgets/splash.dart';
@@ -120,6 +121,7 @@ class _RaizState extends State<Raiz> {
     await AcentoStore.i.cargar();
     await PantallaStore.i.cargar();
     await Voz.i.cargar();
+    await Uso.i.cargar();
     await DispositivoStore.i.cargar();
     await Alertas.iniciar();
     await Atajos.iniciar();
