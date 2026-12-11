@@ -126,9 +126,16 @@ Future<String> hablarConAure(HaHome home, String frase,
   // La casa sabe quién habla desde este móvil (para su perfil de Netflix, el saludo…).
   HaHome.nombreHablante = PerfilStore.i.nombre(home);
   HaHome.perfilNetflix = PerfilStore.i.perfilNetflix;
-  // Uber, Glovo, Amazon…: se abren en el móvil con todo preparado.
-  final externo = await Externos.intentar(home, frase);
-  if (externo != null) return externo;
+  // Uber, Glovo, Amazon…: primero se lo pide a la IA (Haspeer puede tener esos servicios
+  // conectados y pedir permiso con huella antes de pagar). Si dice que no puede, la app
+  // abre el servicio en el móvil con todo preparado para que la persona confirme allí.
+  if (Externos.corresponde(frase)) {
+    final respuesta = await home.talk(frase, alPensar: alPensar);
+    if (!Externos.noHaPodido(respuesta) && respuesta != t('talk.lento')) return respuesta;
+    final externo = await Externos.intentar(home, frase);
+    if (externo != null) return externo;
+    return respuesta;
+  }
   final rutina = entenderRutina(frase);
   if (rutina == null) return home.talk(frase, alPensar: alPensar, alFrase: alFrase);
   if (!home.esAdmin) return t('rutina.soloPropietario');

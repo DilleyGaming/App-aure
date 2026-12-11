@@ -27,6 +27,19 @@ class Externos {
     }
   }
 
+  /// ¿Es una petición para un servicio de fuera (coche, comida, Amazon)?
+  static bool corresponde(String frase) {
+    final f = _limpia(frase);
+    return RegExp(r'\b(uber|cabify|bolt|taxi|glovo|just ?eat|uber ?eats|amazon)\b').hasMatch(f) ||
+        RegExp(r'^(?:p[ií]de(?:me)?|ll[aá]ma(?:me)?|necesito) (?:un |una )?coche\b').hasMatch(f);
+  }
+
+  /// La IA ha dicho que no puede hacerlo ella: entonces se abre la app como plan B.
+  static bool noHaPodido(String respuesta) => RegExp(
+          r'no (puedo|tengo acceso|es posible|dispongo|estoy conectad|tengo la capacidad|me es posible)|no he podido|no tengo (forma|manera)|no est[aá] (disponible|conectad)|fuera de mi alcance|no hay (ninguna )?integraci',
+          caseSensitive: false)
+      .hasMatch(respuesta);
+
   /// Si la frase es para un servicio de fuera, lo abre y devuelve qué decir; si no, null.
   static Future<String?> intentar(HaHome home, String frase) async {
     final f = _limpia(frase);
