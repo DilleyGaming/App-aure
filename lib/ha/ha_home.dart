@@ -1666,19 +1666,27 @@ class HaHome extends ChangeNotifier {
     final aviso = alPensar == null ? null : Timer(const Duration(milliseconds: 700), alPensar);
     var enDirecto = false;
     Map<String, dynamic>? data;
+    // Nunca más de 30 segundos esperando: mejor decir que no ha podido que dejar a nadie colgado.
+    const limite = Duration(seconds: 30);
+    final reloj = Stopwatch()..start();
     if (alFrase != null && agente != null) {
       if (prefijo.isNotEmpty) alFrase(prefijo.trim());
-      data = await _procesarEnVivo(texto, espera: const Duration(seconds: 60), alFrase: (frase) {
+      data = await _procesarEnVivo(texto, espera: limite, alFrase: (frase) {
         aviso?.cancel();
         enDirecto = true;
         alFrase(frase);
       });
     }
-    // Si el asistente no sabe responder "en directo", se le pregunta de la forma de siempre.
-    if (data == null && !enDirecto) {
-      data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: const Duration(seconds: 60));
+    // Si el asistente no sabe responder "en directo", se le pregunta de la forma de siempre
+    // con el tiempo que quede.
+    final queda = limite - reloj.elapsed;
+    if (data == null && !enDirecto && queda > const Duration(seconds: 5)) {
+      data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: queda);
     }
     aviso?.cancel();
+    if (data == null && !enDirecto && reloj.elapsed >= limite - const Duration(seconds: 5)) {
+      return t('talk.lento');
+    }
     if (data != null && esAdmin) {
       // Lo que la IA ha cambiado en la casa: se puede guardar para que la próxima vez sea instantáneo.
       unawaited(_detectarAprendible(texto, antes, (data['response']?['speech']?['plain']?['speech'] as String?) ?? ''));

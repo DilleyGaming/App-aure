@@ -266,6 +266,7 @@ const _textos = <String, List<String>>{
   'talk.hint': ['Habla con Auré…', 'Talk to Auré…', 'تحدّث مع أوري…'],
   'talk.enviar': ['Enviar', 'Send', 'إرسال'],
   'talk.hecho': ['Listo.', 'Done.', 'تم.'],
+  'talk.lento': ['Lo siento, no lo he conseguido a tiempo. ¿Me lo dices con otras palabras?', "Sorry, I couldn't do it in time. Could you say it another way?", 'عذرًا، لم أتمكن من ذلك في الوقت المناسب. هل تقولها بطريقة أخرى؟'],
   'version.titulo': ['Auré {v}', 'Auré {v}', 'أوري {v}'],
   'version.sub': ['Versión instalada', 'Installed version', 'الإصدار المثبت'],
   'version.buscar': ['Buscar', 'Check', 'بحث'],
