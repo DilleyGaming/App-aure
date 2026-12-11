@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -41,6 +42,58 @@ class Actualizar {
     }
   }
 
+  /// Descarga la versión nueva dentro de la app y abre el instalador de Android.
+  /// Si algo falla, se descarga con el navegador como antes.
+  static void _instalar(BuildContext context, String url) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final progreso = ValueNotifier<int>(0);
+    messenger?.showSnackBar(SnackBar(
+      backgroundColor: AureColors.panel,
+      duration: const Duration(minutes: 5),
+      content: ValueListenableBuilder<int>(
+        valueListenable: progreso,
+        builder: (_, p, __) => Row(
+          children: [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: p > 0 ? p / 100 : null,
+                color: AureColors.dorado,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text(t('act.descargando', {'p': '$p'}), style: sans(14))),
+          ],
+        ),
+      ),
+    ));
+    try {
+      OtaUpdate().execute(url, destinationFilename: 'Aure.apk').listen(
+        (evento) {
+          final estado = evento.status.name;
+          if (evento.status == OtaStatus.DOWNLOADING) {
+            progreso.value = int.tryParse(evento.value ?? '') ?? progreso.value;
+          } else if (estado.contains('ERROR') || estado.contains('CANCEL')) {
+            // Sin permiso o error: el navegador como plan B.
+            messenger?.hideCurrentSnackBar();
+            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+          } else {
+            messenger?.hideCurrentSnackBar();
+          }
+        },
+        onError: (_) {
+          messenger?.hideCurrentSnackBar();
+          launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        },
+      );
+    } catch (_) {
+      messenger?.hideCurrentSnackBar();
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    }
+  }
+
   static Future<void> _mostrar(BuildContext context, String nombre, String url) {
     return abrirHoja<void>(context, builder: (hoja) {
       return Padding(
@@ -68,7 +121,7 @@ class Actualizar {
               label: t('act.descargar'),
               onTap: () {
                 Navigator.pop(hoja);
-                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                _instalar(context, url);
               },
               child: Container(
                 height: 52,

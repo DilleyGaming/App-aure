@@ -31,7 +31,7 @@ def manifiesto():
     if not os.path.exists(p):
         return
     s = leer(p)
-    permisos = ["INTERNET", "RECORD_AUDIO", "POST_NOTIFICATIONS", "USE_BIOMETRIC"]
+    permisos = ["INTERNET", "RECORD_AUDIO", "POST_NOTIFICATIONS", "USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES"]
     nuevos = "".join(
         f'    <uses-permission android:name="android.permission.{x}"/>\n'
         for x in permisos

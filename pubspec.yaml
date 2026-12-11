@@ -24,6 +24,7 @@ dependencies:
   qr_flutter: any
   mobile_scanner: any
   audioplayers: any
+  ota_update: any
 
 dev_dependencies:
   flutter_test:

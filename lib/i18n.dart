@@ -266,6 +266,7 @@ const _textos = <String, List<String>>{
   'talk.hint': ['Habla con Auré…', 'Talk to Auré…', 'تحدّث مع أوري…'],
   'talk.enviar': ['Enviar', 'Send', 'إرسال'],
   'talk.hecho': ['Listo.', 'Done.', 'تم.'],
+  'act.descargando': ['Descargando la versión nueva… {p} %', 'Downloading the new version… {p}%', 'جارٍ تنزيل الإصدار الجديد… {p}٪'],
   'mando.titulo': ['Mando', 'Remote', 'جهاز التحكم'],
   'mando.tele': ['Televisión', 'TV', 'التلفاز'],
   'mando.sinTele': ['No hay ninguna tele con mando en la casa.', 'There is no TV with a remote in this home.', 'لا يوجد تلفاز بجهاز تحكم في المنزل.'],
