@@ -266,6 +266,7 @@ const _textos = <String, List<String>>{
   'talk.hint': ['Habla con Auré…', 'Talk to Auré…', 'تحدّث مع أوري…'],
   'talk.enviar': ['Enviar', 'Send', 'إرسال'],
   'talk.hecho': ['Listo.', 'Done.', 'تم.'],
+  'talk.verCompleto': ['Ver completo', 'See it all', 'عرض الكل'],
   'serv.conectarNotif': ['Conectar {s}', 'Connect {s}', 'ربط {s}'],
   'serv.conectarPide': ['Para seguir con tu petición', 'To continue with your request', 'لمتابعة طلبك'],
   'serv.conectarTitulo': ['Conectar {s}', 'Connect {s}', 'ربط {s}'],

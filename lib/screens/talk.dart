@@ -212,6 +212,35 @@ class _TalkViewState extends State<TalkView> {
     });
   }
 
+  void _verDetalle(Detalle d) {
+    Tacto.toque();
+    abrirHoja<void>(context, builder: (hoja) {
+      final alto = MediaQuery.sizeOf(hoja).height * 0.78;
+      return SizedBox(
+        height: alto,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AsaHoja(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
+              child: Text(d.titulo, style: serif(26)),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 30),
+                child: SelectableText(
+                  d.texto.replaceAll(RegExp(r'\*\*|__|^#+\s*', multiLine: true), ''),
+                  style: sans(15).copyWith(height: 1.55),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
   /// Tocar a Auré mientras habla: se calla al momento y te escucha.
   void _interrumpir() {
     _turno++;
@@ -602,6 +631,37 @@ class _TalkViewState extends State<TalkView> {
         ),
         if (_modo != OrbMode.thinking && _respuesta.isNotEmpty && _frase != null)
           TarjetaRespuesta(key: ValueKey('tarjeta-$_frase'), home: widget.home, frase: _frase!),
+        // "Te lo dejo completo en la app": botón para leer la respuesta entera.
+        ValueListenableBuilder<Detalle?>(
+          valueListenable: widget.home.detalle,
+          builder: (context, d, _) {
+            if (d == null || _frase == null || DateTime.now().difference(d.cuando) > const Duration(minutes: 20)) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Pressable(
+                label: t('talk.verCompleto'),
+                onTap: () => _verDetalle(d),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: AureColors.dorado.withValues(alpha: 0.6)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.article_outlined, color: AureColors.dorado, size: 18),
+                      const SizedBox(width: 10),
+                      Text(t('talk.verCompleto'), style: sans(14, color: AureColors.dorado)),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ],
     );
   }

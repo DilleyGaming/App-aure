@@ -135,6 +135,42 @@ class HaHome extends ChangeNotifier {
   String? _ultimaOrden;
   DateTime? _ultimaVez;
 
+  /// Respuesta larga que la IA deja "completa en la app" (plan, comparativa…).
+  final detalle = ValueNotifier<Detalle?>(null);
+
+  void _ponerDetalle(String titulo, String texto) {
+    if (texto.trim().isEmpty) return;
+    detalle.value = Detalle(titulo.trim().isEmpty ? 'Auré' : titulo.trim(), texto.trim(), DateTime.now());
+  }
+
+  /// Haspeer también puede dejar el detalle como notificación de Home Assistant: se recoge aquí.
+  void _suscribirDetalles() {
+    final id = ++_siguienteId;
+    final vistas = <String>{};
+    var primera = true;
+    _flujos[id] = (ev) {
+      final avisos = ev['notifications'];
+      final tipo = ev['type'];
+      if (avisos is! Map) return;
+      for (final entrada in avisos.entries) {
+        final n = entrada.value;
+        if (n is! Map) continue;
+        final clave = entrada.key.toString();
+        if (vistas.contains(clave)) continue;
+        vistas.add(clave);
+        // Las que ya estaban al conectar no se enseñan como nuevas.
+        if (primera || tipo == 'removed') continue;
+        final titulo = (n['title'] ?? '').toString();
+        final texto = (n['message'] ?? '').toString();
+        if (RegExp(r'aur[eé]|haspeer|detalle|completo', caseSensitive: false).hasMatch('$clave $titulo') || texto.length > 400) {
+          _ponerDetalle(titulo, texto);
+        }
+      }
+      primera = false;
+    };
+    _enviar({'id': id, 'type': 'persistent_notification/subscribe'});
+  }
+
   /// La última respuesta fue una orden sencilla ya hecha ("Encendida"): basta con un pitido.
   bool ultimaFueAccion = false;
 
@@ -344,6 +380,10 @@ class HaHome extends ChangeNotifier {
           return;
         }
         final evento = msg['event'];
+        if (evento is Map && evento['event_type'] == 'aure_detalle') {
+          final d = evento['data'];
+          if (d is Map) _ponerDetalle((d['titulo'] ?? '').toString(), (d['texto'] ?? '').toString());
+        }
         if (evento is Map && (evento['event_type'] as String? ?? '').startsWith('aure_')) {
           final datos = Map<String, dynamic>.from((evento['data'] as Map?) ?? {});
           for (final oyente in List.of(_oyentesEvento)) {
@@ -384,6 +424,8 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_auto'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_pedido'});
+    _enviar({'type': 'subscribe_events', 'event_type': 'aure_detalle'});
+    _suscribirDetalles();
     for (final e in const ['aure_conectar_servicio', 'aure_servicio_conectado', 'aure_servicios']) {
       _enviar({'type': 'subscribe_events', 'event_type': e});
     }
@@ -1778,3 +1820,11 @@ class Aprendible {
   final String respuesta;
 }
 
+/// Respuesta completa de una tarea larga, para leerla en la app.
+class Detalle {
+  const Detalle(this.titulo, this.texto, this.cuando);
+
+  final String titulo;
+  final String texto;
+  final DateTime cuando;
+}
