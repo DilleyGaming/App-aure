@@ -129,7 +129,7 @@ class PermisosStore extends ChangeNotifier {
     _home?.lanzarEvento('aure_pedir_conexion', {'persona': quien, 'servicio': servicio});
   }
 
-  void desconectar(String servicio) {
+  void desconectarServicio(String servicio) {
     final quien = _home?.usuarioNombre;
     if (quien == null) return;
     _home?.lanzarEvento('aure_desconectar_servicio', {'persona': quien, 'servicio': servicio});

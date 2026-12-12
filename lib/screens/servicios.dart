@@ -388,7 +388,7 @@ class _ServiciosState extends State<Servicios> {
                                 TextButton(
                                   onPressed: () {
                                     Tacto.toque();
-                                    e.value == 'conectado' ? st.desconectar(e.key) : st.pedirConexion(e.key);
+                                    e.value == 'conectado' ? st.desconectarServicio(e.key) : st.pedirConexion(e.key);
                                   },
                                   child: Text(e.value == 'conectado' ? t('serv.desconectar') : t('serv.conectar'),
                                       style: sans(14, color: AureColors.dorado)),
