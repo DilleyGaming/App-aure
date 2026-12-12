@@ -6,6 +6,7 @@ import '../dispositivo.dart';
 import '../i18n.dart';
 import '../permisos.dart';
 import '../theme.dart';
+import '../voz.dart';
 import 'common.dart';
 
 /// Tarjeta que sube desde abajo cuando Auré necesita permiso para hacer algo.
@@ -25,7 +26,40 @@ class PermisoOverlay extends StatelessWidget {
           left: 0,
           right: 0,
           bottom: 0,
-          child: AnimatedSwitcher(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // "Confirmado por Dani", "Aprobado dentro del límite"…
+              ValueListenableBuilder<String?>(
+                valueListenable: PermisosStore.i.aviso,
+                builder: (context, texto, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: texto == null || DispositivoStore.i.esPared
+                      ? const SizedBox.shrink()
+                      : SafeArea(
+                          top: false,
+                          child: Container(
+                            key: ValueKey(texto),
+                            margin: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AureColors.panelAlto,
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: AureColors.dorado.withValues(alpha: 0.5)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.check_circle_outline, color: AureColors.dorado, size: 18),
+                                const SizedBox(width: 10),
+                                Flexible(child: Text(texto, style: sans(14))),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              AnimatedSwitcher(
             duration: const Duration(milliseconds: 380),
             transitionBuilder: (child, anim) => SlideTransition(
               position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
@@ -35,6 +69,8 @@ class PermisoOverlay extends StatelessWidget {
             child: p == null
                 ? const SizedBox.shrink(key: ValueKey('vacio'))
                 : _Tarjeta(key: ValueKey(p.id), permiso: p, mas: PermisosStore.i.pendientes.length - 1),
+              ),
+            ],
           ),
         );
       },
@@ -71,13 +107,26 @@ class _TarjetaState extends State<_Tarjeta> {
     super.dispose();
   }
 
-  Future<void> _responder(bool aprobado) async {
+  Future<void> _responder(bool aprobado, {bool modificar = false}) async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     aprobado ? Tacto.confirmar() : Tacto.toque();
-    final ok = await PermisosStore.i.responder(widget.permiso, aprobado, recordar: _recordar);
+    final ok = await PermisosStore.i.responder(widget.permiso, aprobado, recordar: _recordar, modificar: modificar);
     if (!ok && mounted) setState(() => _ocupado = false);
+    // "Modificar": Auré se pone a escuchar qué quieres cambiar.
+    if (ok && modificar) pedirEscucha.value++;
   }
+
+  Widget _fila(String etiqueta, String valor) => Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 96, child: Text(etiqueta, style: sans(13, color: AureColors.grisOscuro))),
+            Expanded(child: Text(valor, style: sans(14))),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -121,9 +170,17 @@ class _TarjetaState extends State<_Tarjeta> {
                     const SizedBox(height: 4),
                     Text(p.detalle, style: sans(14, color: AureColors.gris)),
                   ],
+                  if (p.origen.isNotEmpty || p.destino.isNotEmpty || p.hora.isNotEmpty || p.proveedor.isNotEmpty || p.metodo.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    if (p.origen.isNotEmpty) _fila(t('serv.origen'), p.origen),
+                    if (p.destino.isNotEmpty) _fila(t('serv.destino'), p.destino),
+                    if (p.hora.isNotEmpty) _fila(t('serv.hora'), p.hora),
+                    if (p.proveedor.isNotEmpty) _fila(t('serv.proveedor'), p.proveedor),
+                    if (p.metodo.isNotEmpty) _fila(t('serv.pago'), p.metodo),
+                  ],
                   if (p.importe.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(p.importe, style: serif(20, color: AureColors.doradoClaro)),
+                    const SizedBox(height: 10),
+                    Text(p.importe, style: serif(26, color: AureColors.doradoClaro)),
                   ],
                   if (p.seguro) ...[
                     const SizedBox(height: 8),
@@ -142,6 +199,22 @@ class _TarjetaState extends State<_Tarjeta> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
+                      Expanded(
+                        child: Pressable(
+                          label: t('serv.modificar'),
+                          onTap: _ocupado ? null : () => _responder(false, modificar: true),
+                          child: Container(
+                            height: 50,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: AureColors.linea),
+                            ),
+                            child: Text(t('serv.modificar'), style: sans(15)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Pressable(
                           label: t('perm.rechazar'),

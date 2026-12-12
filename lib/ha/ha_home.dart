@@ -381,6 +381,8 @@ class HaHome extends ChangeNotifier {
     // Solicitudes de permiso (solo las recibe el propietario, que es administrador).
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_solicitado'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
+    _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_auto'});
+    _enviar({'type': 'subscribe_events', 'event_type': 'aure_pedido'});
     // Temporizadores y órdenes programadas ("en 30 minutos…"): Home Assistant avisa al terminar.
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_aviso'});
     _enviar({'type': 'auth/current_user'}, (r) {
@@ -769,6 +771,19 @@ class HaHome extends ChangeNotifier {
   /// Lanza un evento en Home Assistant (requiere ser administrador).
   void lanzarEvento(String tipo, Map<String, dynamic> datos) {
     _enviar({'type': 'fire_event', 'event_type': tipo, 'event_data': datos});
+  }
+
+  /// Configuración de un script de la casa, o null si no existe.
+  Future<Map<String, dynamic>?> leerScript(String id) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl/api/config/script/config/$id'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return null;
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> existeScript(String id) async {

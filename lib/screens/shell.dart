@@ -33,6 +33,7 @@ import 'modo.dart';
 import 'preferences.dart';
 import 'rooms.dart';
 import 'scenes.dart';
+import 'servicios.dart';
 import 'casa_extra.dart';
 import 'casas_vista.dart';
 import 'instalador.dart';
@@ -128,9 +129,9 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
             ),
           ],
           if (home.esAdmin && !d.esPared)
-            opcion(Icons.verified_user_outlined, t('perm.titulo'), t('perm.sub'), () {
+            opcion(Icons.room_service_outlined, t('serv.titulo'), t('serv.sub'), () {
               Navigator.pop(hoja);
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HistorialPermisos()));
+              abrirServicios(context, home);
             }),
           if (home.esAdmin && !invitado && !d.esPared)
             opcion(Icons.badge_outlined, t('inv.titulo'), t('inv.sub'), () {

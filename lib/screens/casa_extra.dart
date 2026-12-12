@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
 import 'mando_tele.dart';
+import 'servicios.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
@@ -127,6 +128,10 @@ class AccesosCasa extends StatelessWidget {
       children: [
         if (hayTele) ...[
           acceso(Icons.settings_remote_outlined, t('mando.titulo'), () => abrirMandoTele(context, home)),
+          const SizedBox(width: 10),
+        ],
+        if (home.esAdmin) ...[
+          acceso(Icons.room_service_outlined, t('serv.titulo'), () => abrirServicios(context, home)),
           const SizedBox(width: 10),
         ],
         if (hayMusica) ...[
