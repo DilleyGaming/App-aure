@@ -66,6 +66,36 @@ def manifiesto():
             '    </application>',
             1,
         )
+    # Actualizaciones dentro de la app (ota_update): el instalador de Android necesita este
+    # proveedor de archivos para abrir el apk descargado.
+    if "OtaUpdateFileProvider" not in s:
+        s = s.replace(
+            "</application>",
+            '    <provider\n'
+            '            android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"\n'
+            '            android:authorities="${applicationId}.ota_update_provider"\n'
+            '            android:exported="false"\n'
+            '            android:grantUriPermissions="true">\n'
+            '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/filepaths"/>\n'
+            '        </provider>\n'
+            '        <receiver android:name="sk.fourq.otaupdate.InstallResultReceiver" android:exported="false">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="${applicationId}.ACTION_INSTALL_COMPLETE"/>\n'
+            '            </intent-filter>\n'
+            '        </receiver>\n'
+            '    </application>',
+            1,
+        )
+    xml = ruta("android", "app", "src", "main", "res", "xml", "filepaths.xml")
+    os.makedirs(os.path.dirname(xml), exist_ok=True)
+    escribir(
+        xml,
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <files-path name="internal_apk_storage" path="ota_update/"/>\n'
+        '    <external-path name="external_apk_storage" path="Download/"/>\n'
+        '</paths>\n',
+    )
     # Auré puede ser el asistente del móvil (botón o gesto del asistente).
     if "android.intent.action.ASSIST" not in s:
         s = s.replace(
