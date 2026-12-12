@@ -1580,15 +1580,20 @@ class HaHome extends ChangeNotifier {
     final id = ++_siguienteId;
     final hecho = Completer<Map<String, dynamic>?>();
     var pendiente = '';
+    var haHablado = false;
     void soltar({bool todo = false}) {
       while (true) {
         final m = RegExp(r'^(.+?[.!?…:])\s+', dotAll: true).firstMatch(pendiente);
         if (m == null) break;
         final frase = m.group(1)!.trim();
         pendiente = pendiente.substring(m.end);
-        if (frase.isNotEmpty) alFrase(frase);
+        if (frase.isNotEmpty) {
+          haHablado = true;
+          alFrase(frase);
+        }
       }
       if (todo && pendiente.trim().isNotEmpty) {
+        haHablado = true;
         alFrase(pendiente.trim());
         pendiente = '';
       }
@@ -1624,7 +1629,16 @@ class HaHome extends ChangeNotifier {
       'pipeline': pipeline,
       if (_conversacionId != null) 'conversation_id': _conversacionId,
     }));
-    final r = await hecho.future.timeout(espera, onTimeout: () => null);
+    // Si no llega nada en [espera], se deja. Pero si ya ha empezado a hablar (por ejemplo,
+    // "Déjame pensarlo un momento" antes de una tarea compleja), se le da hasta 3 minutos.
+    final reloj = Stopwatch()..start();
+    while (!hecho.isCompleted) {
+      final limite = haHablado ? const Duration(minutes: 3) : espera;
+      final queda = limite - reloj.elapsed;
+      if (queda <= Duration.zero) break;
+      await Future.any([hecho.future, Future<void>.delayed(queda > const Duration(seconds: 1) ? const Duration(seconds: 1) : queda)]);
+    }
+    final r = hecho.isCompleted ? await hecho.future : null;
     // Deja de escuchar esta respuesta un poco después (pueden llegar los últimos avisos).
     Timer(const Duration(seconds: 5), () => _flujos.remove(id));
     return r;
