@@ -182,8 +182,9 @@ class HaHome extends ChangeNotifier {
     for (var i = 0; i < direcciones.length; i++) {
       final url = direcciones[i];
       try {
+        // manifest.json no necesita sesión: así no queda un "acceso no válido" en el registro.
         await http
-            .get(Uri.parse('$url/api/'))
+            .get(Uri.parse('$url/manifest.json'))
             .timeout(Duration(milliseconds: i == 0 ? 2500 : 7000));
         // Cualquier respuesta (aunque sea "sin permiso") significa que la casa está ahí.
         if (baseUrl != url) {
@@ -1141,6 +1142,11 @@ class HaHome extends ChangeNotifier {
         if (antes[id] != null && antes[id] != despues[id] && entities[id] != null) entities[id]!,
     ];
     if (cambiadas.isEmpty || cambiadas.length > 12) return;
+    // Poner música, vídeos o apps no se puede repetir copiando cómo quedó la casa
+    // (solo se vería "tele encendida"): eso no se ofrece como atajo.
+    final f = '$frase $respuesta'.toLowerCase();
+    if (RegExp(r'canci[óo]n|m[úu]sica|v[íi]deo|youtube|spotify|netflix|reproduc|playlist|disco|serie|pel[íi]cula|episodio|cap[íi]tulo').hasMatch(f)) return;
+    if (cambiadas.every((e) => e.domain == 'media_player' || e.domain == 'remote')) return;
     ultimoAprendible = Aprendible(frase, cambiadas, respuesta);
     notifyListeners();
   }
