@@ -24,6 +24,12 @@ class Servicios extends StatefulWidget {
 
 class _ServiciosState extends State<Servicios> {
   late Future<List<Gasto>> _gastos = PermisosStore.i.historialGastos();
+
+  @override
+  void initState() {
+    super.initState();
+    PermisosStore.i.pedirServicios();
+  }
   Limites? _limites;
   bool _cambiado = false;
   bool _guardando = false;
@@ -356,8 +362,41 @@ class _ServiciosState extends State<Servicios> {
                         ),
                       ],
 
-                      // Servicios conectados
+                      // Servicios conectados (los dice Haspeer; si aún no ha contestado, la lista general)
                       _titulo(t('serv.conectados')),
+                      if (st.servicios != null && st.servicios!.isNotEmpty)
+                        for (final e in st.servicios!.entries)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                            decoration: aureCard(active: e.value == 'conectado', radius: 16),
+                            child: Row(
+                              children: [
+                                Icon(e.value == 'conectado' ? Icons.check_circle_outline : Icons.link_off,
+                                    color: e.value == 'conectado' ? AureColors.dorado : AureColors.gris, size: 20),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(e.key, style: sans(15)),
+                                      Text(t('serv.est.${e.value}') == 'serv.est.${e.value}' ? e.value : t('serv.est.${e.value}'),
+                                          style: sans(12, color: AureColors.grisOscuro)),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    Tacto.toque();
+                                    e.value == 'conectado' ? st.desconectar(e.key) : st.pedirConexion(e.key);
+                                  },
+                                  child: Text(e.value == 'conectado' ? t('serv.desconectar') : t('serv.conectar'),
+                                      style: sans(14, color: AureColors.dorado)),
+                                ),
+                              ],
+                            ),
+                          )
+                      else
                       for (final (icono, nombre, quienes) in [
                         (Icons.local_taxi_outlined, t('serv.cat.transporte'), 'Cabify · Uber · Bolt'),
                         (Icons.restaurant_outlined, t('serv.cat.comida'), 'Glovo · Just Eat · Uber Eats'),

@@ -383,6 +383,9 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_auto'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_pedido'});
+    for (final e in const ['aure_conectar_servicio', 'aure_servicio_conectado', 'aure_servicios']) {
+      _enviar({'type': 'subscribe_events', 'event_type': e});
+    }
     // Temporizadores y órdenes programadas ("en 30 minutos…"): Home Assistant avisa al terminar.
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_aviso'});
     _enviar({'type': 'auth/current_user'}, (r) {

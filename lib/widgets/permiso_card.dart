@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../dispositivo.dart';
 import '../i18n.dart';
@@ -66,9 +67,14 @@ class PermisoOverlay extends StatelessWidget {
                   .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
               child: child,
             ),
-            child: p == null
-                ? const SizedBox.shrink(key: ValueKey('vacio'))
-                : _Tarjeta(key: ValueKey(p.id), permiso: p, mas: PermisosStore.i.pendientes.length - 1),
+            child: p != null
+                ? _Tarjeta(key: ValueKey(p.id), permiso: p, mas: PermisosStore.i.pendientes.length - 1)
+                : (PermisosStore.i.conexiones.isNotEmpty && !DispositivoStore.i.esPared)
+                    ? _TarjetaConexion(
+                        key: ValueKey('con-${PermisosStore.i.conexiones.first.id}'),
+                        conexion: PermisosStore.i.conexiones.first,
+                      )
+                    : const SizedBox.shrink(key: ValueKey('vacio')),
               ),
             ],
           ),
@@ -254,6 +260,101 @@ class _TarjetaState extends State<_Tarjeta> {
                     const SizedBox(height: 10),
                     Center(child: Text(t('perm.mas', {'n': '${widget.mas}'}), style: sans(12, color: AureColors.grisOscuro))),
                   ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Haspeer pide conectar un servicio: se inicia sesión en la web oficial, dentro de la app.
+class _TarjetaConexion extends StatelessWidget {
+  const _TarjetaConexion({super.key, required this.conexion});
+
+  final Conexion conexion;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conexion;
+    return SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            decoration: BoxDecoration(
+              color: AureColors.panelAlto,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: AureColors.dorado.withValues(alpha: 0.55)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 30, offset: const Offset(0, 10))],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.link, color: AureColors.dorado, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(t('serv.conectarPide'), style: sans(13, color: AureColors.gris))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(t('serv.conectarTitulo', {'s': c.servicio}), style: serif(22)),
+                  const SizedBox(height: 6),
+                  Text(
+                    c.motivo.isNotEmpty ? c.motivo : t('serv.conectarTexto', {'s': c.servicio}),
+                    style: sans(14, color: AureColors.gris),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(t('serv.conectarSeguro', {'s': c.servicio}), style: sans(12, color: AureColors.grisOscuro)),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Pressable(
+                          label: t('serv.ahoraNo'),
+                          onTap: () {
+                            Tacto.toque();
+                            PermisosStore.i.descartarConexion(c);
+                          },
+                          child: Container(
+                            height: 50,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: AureColors.linea),
+                            ),
+                            child: Text(t('serv.ahoraNo'), style: sans(15)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Pressable(
+                          label: t('serv.conectar'),
+                          onTap: () {
+                            Tacto.confirmar();
+                            // La página oficial del servicio, dentro de la app.
+                            launchUrl(Uri.parse(c.url), mode: LaunchMode.inAppBrowserView);
+                          },
+                          child: Container(
+                            height: 50,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: AureColors.dorado, borderRadius: BorderRadius.circular(30)),
+                            child: Text(t('serv.conectar'), style: sans(15, weight: FontWeight.w600, color: AureColors.negro)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -110,6 +110,36 @@ class PermisosStore extends ChangeNotifier {
   /// Pedidos en marcha (los cuenta Haspeer con el evento aure_pedido).
   final Map<String, Pedido> pedidos = {};
 
+  /// Servicios que Haspeer pide conectar a esta persona (Cabify, Glovo…).
+  final List<Conexion> conexiones = [];
+
+  /// Estado de los servicios de esta persona (lo manda Haspeer con aure_servicios).
+  Map<String, String>? servicios;
+
+  /// Pide a Haspeer la lista de servicios conectados de esta persona.
+  void pedirServicios() {
+    final quien = _home?.usuarioNombre;
+    if (quien == null) return;
+    _home?.lanzarEvento('aure_pedir_servicios', {'persona': quien});
+  }
+
+  void pedirConexion(String servicio) {
+    final quien = _home?.usuarioNombre;
+    if (quien == null) return;
+    _home?.lanzarEvento('aure_pedir_conexion', {'persona': quien, 'servicio': servicio});
+  }
+
+  void desconectar(String servicio) {
+    final quien = _home?.usuarioNombre;
+    if (quien == null) return;
+    _home?.lanzarEvento('aure_desconectar_servicio', {'persona': quien, 'servicio': servicio});
+  }
+
+  void descartarConexion(Conexion c) {
+    conexiones.removeWhere((x) => x.id == c.id);
+    notifyListeners();
+  }
+
   void _avisoBreve(String texto) {
     aviso.value = texto;
     _quitarAviso?.cancel();
@@ -216,7 +246,41 @@ class PermisosStore extends ChangeNotifier {
 
   void _alEvento(String tipo, Map<String, dynamic> datos) {
     final home = _home;
-    if (home == null || !home.esAdmin) return;
+    if (home == null) return;
+    // Conexión de servicios: va a la persona concreta (aunque no sea la propietaria).
+    final paraMi = (datos['persona'] ?? '').toString().isEmpty || datos['persona'].toString() == home.usuarioNombre;
+    if (tipo == 'aure_conectar_servicio') {
+      if (!paraMi) return;
+      final c = Conexion.desde(datos);
+      if (c.url.isEmpty || c.expira.isBefore(DateTime.now())) return;
+      conexiones.removeWhere((x) => x.id == c.id || x.servicio == c.servicio);
+      conexiones.add(c);
+      notifyListeners();
+      Alertas.notificar(t('serv.conectarNotif', {'s': c.servicio}), c.motivo);
+      return;
+    }
+    if (tipo == 'aure_servicio_conectado') {
+      if (!paraMi) return;
+      final servicio = (datos['servicio'] ?? '').toString();
+      conexiones.removeWhere((x) => x.id == datos['id']?.toString() || x.servicio == servicio);
+      final ok = datos['ok'] == true || datos['ok'].toString() == 'true';
+      _avisoBreve(t(ok ? 'serv.conectadoOk' : 'serv.conectadoMal', {'s': servicio}));
+      pedirServicios();
+      notifyListeners();
+      return;
+    }
+    if (tipo == 'aure_servicios') {
+      if (!paraMi) return;
+      final lista = datos['servicios'];
+      servicios = {
+        if (lista is List)
+          for (final x in lista)
+            if (x is Map) (x['nombre'] ?? '').toString(): (x['estado'] ?? '').toString(),
+      };
+      notifyListeners();
+      return;
+    }
+    if (!home.esAdmin) return;
     if (tipo == 'aure_permiso_solicitado') {
       final p = Permiso.desde(datos);
       if (p.expira.isBefore(DateTime.now()) || pendientes.any((x) => x.id == p.id)) return;
@@ -258,6 +322,9 @@ class PermisosStore extends ChangeNotifier {
   void _quitarCaducados() {
     final antes = pendientes.length;
     pendientes.removeWhere((p) => p.expira.isBefore(DateTime.now()));
+    final c0 = conexiones.length;
+    conexiones.removeWhere((c) => c.expira.isBefore(DateTime.now()));
+    if (conexiones.length != c0) notifyListeners();
     if (pendientes.length != antes) notifyListeners();
   }
 
@@ -317,6 +384,26 @@ class PermisosStore extends ChangeNotifier {
       if (s != null) siempre = (jsonDecode(s) as List).map((e) => e.toString()).toSet();
     } catch (_) {}
   }
+}
+
+/// Haspeer pide a esta persona que conecte un servicio (inicia sesión en la web oficial).
+class Conexion {
+  Conexion({required this.id, required this.servicio, required this.url, this.motivo = '', DateTime? expira})
+      : expira = expira ?? DateTime.now().add(const Duration(minutes: 15));
+
+  final String id;
+  final String servicio;
+  final String url;
+  final String motivo;
+  final DateTime expira;
+
+  factory Conexion.desde(Map<String, dynamic> d) => Conexion(
+        id: (d['id'] ?? '').toString(),
+        servicio: (d['servicio'] ?? '').toString(),
+        url: (d['url'] ?? '').toString(),
+        motivo: (d['motivo'] ?? '').toString(),
+        expira: DateTime.tryParse((d['expira'] ?? '').toString())?.toLocal(),
+      );
 }
 
 /// Un pedido en marcha (viaje, comida, compra) que va contando Haspeer.
