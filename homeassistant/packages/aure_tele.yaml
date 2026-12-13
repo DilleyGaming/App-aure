@@ -115,7 +115,7 @@ script:
       id_app: "{{ apps.get(marca, {}).get(v | lower, v) }}"
       tecla: >
         {% if v | regex_match('^[0-9]$') %}{{ ('KEY_' ~ v) if marca == 'samsung' else v }}
-        {% else %}{{ teclas.get(marca, {}).get(v | lower, '') }}{% endif %}
+        {% else %}{{ teclas.get(marca, {}).get(v | lower, v if v | regex_match('^[A-Za-z_0-9]+$') else '') }}{% endif %}
     sequence:
       - choose:
           # ---------------- Encender / apagar ----------------

@@ -25,8 +25,10 @@ Casi todo se queda **en tu casa**, en tu equipo Home Assistant. El servicio de i
 
 ## 5. Cuánto tiempo
 - Historial de la casa: 10 días (se borra solo).
-- Conversaciones con la inteligencia artificial: [plazo] y después se borran.
-- Pedidos y gastos: [plazo, p. ej. 12 meses] por si hay reclamaciones.
+- Conversaciones con la inteligencia artificial: 30 días y después se borran.
+- Pedidos, gastos y su seguimiento: 12 meses, por si hay reclamaciones.
+- Solicitudes para conectar servicios: 30 días.
+- Autorizaciones de servicios conectados: hasta que desconectes el servicio o pidas borrar tus datos.
 - Datos de tu móvil: hasta que los borres o desinstales la app.
 
 ## 6. Con quién se comparten

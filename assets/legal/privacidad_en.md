@@ -25,8 +25,10 @@ Almost everything stays **in your home**, on your Home Assistant unit. The AI se
 
 ## 5. How long
 - Home history: 10 days (deleted automatically).
-- Conversations with the AI: [period], then deleted.
-- Orders and spending: [period, e.g. 12 months] for possible claims.
+- Conversations with the AI: 30 days, then deleted.
+- Orders, spending and their tracking: 12 months, for possible claims.
+- Requests to connect services: 30 days.
+- Authorisations of connected services: until you disconnect the service or ask us to delete your data.
 - Data on your phone: until you delete it or uninstall the app.
 
 ## 6. Who it is shared with
