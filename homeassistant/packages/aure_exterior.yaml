@@ -46,7 +46,7 @@ script:
       entidad: {description: Entidad, example: switch.bomba_piscina}
       encender: {description: "true para encender/abrir", example: true}
     sequence:
-      - if: "{{ entidad | default('') | string | length > 3 }}"
+      - if: "{{ entidad | default('') | string | regex_match('^(switch|valve|light|fan|input_boolean|siren)\\.[a-z0-9_]+$') }}"
         then:
           - if: "{{ entidad.startswith('valve.') }}"
             then:
