@@ -1,0 +1,250 @@
+# Auré · Tele de cualquier marca. Las órdenes se dan en «idioma Auré» (app, enlace, tecla…)
+# y este script las traduce a Android TV / Google TV, Samsung, LG webOS o Apple TV.
+# El instalador solo rellena la marca y las entidades. Creado por Claude.
+input_select:
+  aure_tele_marca:
+    name: "Auré · Marca de la tele"
+    icon: mdi:television
+    options:
+      - android_tv
+      - samsung
+      - lg
+      - apple_tv
+
+input_text:
+  aure_tele_mando:
+    name: "Auré · Mando de la tele (remote.…)"
+    icon: mdi:remote-tv
+    max: 120
+  aure_tele_reproductor:
+    name: "Auré · Reproductor de la tele (media_player.…)"
+    icon: mdi:television-play
+    max: 120
+
+template:
+  - sensor:
+      - name: "Auré · App de la tele"
+        unique_id: aure_tele_app_actual
+        icon: mdi:application
+        state: >
+          {% set marca = states('input_select.aure_tele_marca') %}
+          {% set mando = states('input_text.aure_tele_mando') %}
+          {% set rep = states('input_text.aure_tele_reproductor') %}
+          {% if marca == 'android_tv' and mando.startswith('remote.') %}
+            {{ state_attr(mando, 'current_activity') or states(mando) }}
+          {% elif rep.startswith('media_player.') %}
+            {{ state_attr(rep, 'app_name') or state_attr(rep, 'app_id') or state_attr(rep, 'source') or states(rep) }}
+          {% else %}desconocida{% endif %}
+
+script:
+  aure_tele:
+    alias: "Auré · Tele (cualquier marca)"
+    description: >
+      Controla la tele sea de la marca que sea. accion: app (valor = netflix, youtube, spotify, prime, disney,
+      hbo, dazn, movistar, apple_tv, mitele, atresplayer, rtve, skyshowtime, filmin, pluto, twitch o el
+      identificador propio de la app), enlace (valor = URL de Netflix/YouTube/…), tecla (valor = arriba, abajo,
+      izquierda, derecha, ok, atras, inicio, play_pausa, play, pausa, siguiente, anterior, subir_volumen,
+      bajar_volumen, silencio, subtitulos, canal_mas, canal_menos o un dígito 0-9), canal (valor = número),
+      encender o apagar.
+    icon: mdi:television-guide
+    mode: queued
+    max: 10
+    fields:
+      accion:
+        description: app, enlace, tecla, canal, encender o apagar
+        example: app
+      valor:
+        description: Nombre de la app, URL, tecla o número de canal
+        example: netflix
+      repetir:
+        description: Veces que se pulsa la tecla (por defecto 1)
+        example: 1
+    variables:
+      marca: "{{ states('input_select.aure_tele_marca') }}"
+      mando: "{{ states('input_text.aure_tele_mando') }}"
+      rep: "{{ states('input_text.aure_tele_reproductor') }}"
+      v: "{{ (valor | default('') | string) | trim }}"
+      veces: "{{ repetir | default(1) | int(1) }}"
+      apps:
+        android_tv:
+          netflix: com.netflix.ninja
+          youtube: com.google.android.youtube.tv
+          spotify: com.spotify.tv.android
+          prime: com.amazon.amazonvideo.livingroom
+          disney: com.disney.disneyplus
+          hbo: com.wbd.stream
+          dazn: com.dazn
+          movistar: es.plus.yomvi
+          apple_tv: com.apple.atve.androidtv.appletv
+          mitele: tv.accedo.mitele_xdk
+          skyshowtime: com.skyshowtime.skyshowtime.google
+          filmin: com.filmin.androidtv
+          pluto: tv.pluto.android
+          twitch: tv.twitch.android.app
+          atresplayer: https://www.atresplayer.com
+          rtve: https://www.rtve.es/play
+        samsung:
+          netflix: "3201907018807"
+          youtube: "111299001912"
+          spotify: "3201606009684"
+          prime: "3201910019365"
+          disney: "3201901017640"
+          apple_tv: "3201807016597"
+          dazn: "3201806016381"
+        lg:
+          netflix: netflix
+          youtube: youtube.leanback.v4
+          spotify: spotify-beehive
+          prime: amazon
+          disney: com.disney.disneyplus-prod
+          apple_tv: com.apple.appletv
+          dazn: dazn
+        apple_tv:
+          netflix: com.netflix.Netflix
+          youtube: com.google.ios.youtube
+          spotify: com.spotify.client
+          prime: com.amazon.aiv.AIVApp
+          disney: com.disney.disneyplus
+          hbo: com.wbd.stream
+          apple_tv: com.apple.TVWatchList
+      teclas:
+        android_tv: {arriba: DPAD_UP, abajo: DPAD_DOWN, izquierda: DPAD_LEFT, derecha: DPAD_RIGHT, ok: DPAD_CENTER, atras: BACK, inicio: HOME, play_pausa: MEDIA_PLAY_PAUSE, play: MEDIA_PLAY, pausa: MEDIA_PAUSE, siguiente: MEDIA_NEXT, anterior: MEDIA_PREVIOUS, subir_volumen: VOLUME_UP, bajar_volumen: VOLUME_DOWN, silencio: VOLUME_MUTE, subtitulos: CAPTIONS, canal_mas: CHANNEL_UP, canal_menos: CHANNEL_DOWN}
+        samsung: {arriba: KEY_UP, abajo: KEY_DOWN, izquierda: KEY_LEFT, derecha: KEY_RIGHT, ok: KEY_ENTER, atras: KEY_RETURN, inicio: KEY_HOME, play_pausa: KEY_PLAY, play: KEY_PLAY, pausa: KEY_PAUSE, siguiente: KEY_FF, anterior: KEY_REWIND, subir_volumen: KEY_VOLUP, bajar_volumen: KEY_VOLDOWN, silencio: KEY_MUTE, subtitulos: KEY_CAPTION, canal_mas: KEY_CHUP, canal_menos: KEY_CHDOWN}
+        lg: {arriba: UP, abajo: DOWN, izquierda: LEFT, derecha: RIGHT, ok: ENTER, atras: BACK, inicio: HOME, play_pausa: PLAY, play: PLAY, pausa: PAUSE, siguiente: FASTFORWARD, anterior: REWIND, subir_volumen: VOLUMEUP, bajar_volumen: VOLUMEDOWN, silencio: MUTE, subtitulos: CC, canal_mas: CHANNELUP, canal_menos: CHANNELDOWN}
+        apple_tv: {arriba: up, abajo: down, izquierda: left, derecha: right, ok: select, atras: menu, inicio: home, play_pausa: play_pause, play: play, pausa: pause, siguiente: next, anterior: previous, subir_volumen: volume_up, bajar_volumen: volume_down}
+      id_app: "{{ apps.get(marca, {}).get(v | lower, v) }}"
+      tecla: >
+        {% if v | regex_match('^[0-9]$') %}{{ ('KEY_' ~ v) if marca == 'samsung' else v }}
+        {% else %}{{ teclas.get(marca, {}).get(v | lower, '') }}{% endif %}
+    sequence:
+      - choose:
+          # ---------------- Encender / apagar ----------------
+          - conditions: "{{ accion in ['encender', 'apagar'] }}"
+            sequence:
+              - action: "{{ ('remote.' if mando.startswith('remote.') and marca in ['android_tv', 'apple_tv'] else 'media_player.') ~ ('turn_on' if accion == 'encender' else 'turn_off') }}"
+                target:
+                  entity_id: "{{ mando if mando.startswith('remote.') and marca in ['android_tv', 'apple_tv'] else rep }}"
+                continue_on_error: true
+
+          # ---------------- Abrir una app ----------------
+          - conditions: "{{ accion == 'app' }}"
+            sequence:
+              - choose:
+                  - conditions: "{{ marca == 'android_tv' }}"
+                    sequence:
+                      - action: remote.turn_on
+                        target: {entity_id: "{{ mando }}"}
+                        data: {activity: "{{ id_app }}"}
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'samsung' }}"
+                    sequence:
+                      - if: "{{ id_app | regex_match('^[0-9]+$') }}"
+                        then:
+                          - action: media_player.play_media
+                            target: {entity_id: "{{ rep }}"}
+                            data: {media_content_type: app, media_content_id: "{{ id_app }}"}
+                            continue_on_error: true
+                        else:
+                          - action: media_player.select_source
+                            target: {entity_id: "{{ rep }}"}
+                            data: {source: "{{ v }}"}
+                            continue_on_error: true
+                  - conditions: "{{ marca == 'lg' }}"
+                    sequence:
+                      - action: webostv.command
+                        data:
+                          entity_id: "{{ rep }}"
+                          command: system.launcher/launch
+                          payload: {id: "{{ id_app }}"}
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'apple_tv' }}"
+                    sequence:
+                      - action: media_player.play_media
+                        target: {entity_id: "{{ rep }}"}
+                        data: {media_content_type: app, media_content_id: "{{ id_app }}"}
+                        continue_on_error: true
+
+          # ---------------- Abrir un enlace (serie, capítulo, vídeo) ----------------
+          - conditions: "{{ accion == 'enlace' }}"
+            sequence:
+              - variables:
+                  netflix_id: "{{ (v | regex_findall('netflix\\.com/(?:[a-z-]+/)?(?:title|watch)/([0-9]+)') or [''])[0] }}"
+                  netflix_watch: "{{ '/watch/' in v }}"
+                  youtube_id: "{{ (v | regex_findall('(?:v=|youtu\\.be/)([A-Za-z0-9_-]{11})') or [''])[0] }}"
+              - choose:
+                  - conditions: "{{ marca == 'android_tv' }}"
+                    sequence:
+                      - action: remote.turn_on
+                        target: {entity_id: "{{ mando }}"}
+                        data: {activity: "{{ v }}"}
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'lg' and netflix_id != '' }}"
+                    sequence:
+                      - action: webostv.command
+                        data:
+                          entity_id: "{{ rep }}"
+                          command: system.launcher/launch
+                          payload:
+                            id: netflix
+                            contentId: "m=https://www.netflix.com/{{ 'watch' if netflix_watch else 'title' }}/{{ netflix_id }}&source_type=4"
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'lg' and youtube_id != '' }}"
+                    sequence:
+                      - action: webostv.command
+                        data:
+                          entity_id: "{{ rep }}"
+                          command: system.launcher/launch
+                          payload:
+                            id: youtube.leanback.v4
+                            params: {contentTarget: "https://www.youtube.com/tv?v={{ youtube_id }}"}
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'apple_tv' }}"
+                    sequence:
+                      - action: media_player.play_media
+                        target: {entity_id: "{{ rep }}"}
+                        data: {media_content_type: url, media_content_id: "{{ v }}"}
+                        continue_on_error: true
+                  - conditions: "{{ marca == 'samsung' and youtube_id != '' }}"
+                    sequence:
+                      - action: media_player.play_media
+                        target: {entity_id: "{{ rep }}"}
+                        data: {media_content_type: app, media_content_id: "111299001912"}
+                        continue_on_error: true
+                default:
+                  # Marca sin enlaces directos: al menos abre la app correspondiente.
+                  - action: script.turn_on
+                    target: {entity_id: script.aure_tele}
+                    data:
+                      variables:
+                        accion: app
+                        valor: "{{ 'netflix' if 'netflix' in v else ('youtube' if 'youtu' in v else ('spotify' if 'spotify' in v else v)) }}"
+
+          # ---------------- Pulsar teclas ----------------
+          - conditions: "{{ accion == 'tecla' and tecla | trim != '' }}"
+            sequence:
+              - choose:
+                  - conditions: "{{ marca == 'lg' }}"
+                    sequence:
+                      - repeat:
+                          count: "{{ veces }}"
+                          sequence:
+                            - action: webostv.button
+                              data: {entity_id: "{{ rep }}", button: "{{ tecla | trim }}"}
+                              continue_on_error: true
+                default:
+                  - action: remote.send_command
+                    target: {entity_id: "{{ mando }}"}
+                    data:
+                      command: "{{ tecla | trim }}"
+                      num_repeats: "{{ veces }}"
+                    continue_on_error: true
+
+          # ---------------- Canal por número ----------------
+          - conditions: "{{ accion == 'canal' and v | regex_match('^[0-9]+$') }}"
+            sequence:
+              - repeat:
+                  for_each: "{{ v | list }}"
+                  sequence:
+                    - action: script.turn_on
+                      target: {entity_id: script.aure_tele}
+                      data: {variables: {accion: tecla, valor: "{{ repeat.item }}"}}

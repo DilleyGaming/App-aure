@@ -1,0 +1,333 @@
+# Auré · Seguridad: alarma, modo vacaciones con simulación de presencia, fugas de agua, humo/gas
+# y puertas o ventanas que se quedan abiertas. La alarma empieza desarmada. Creado por Claude.
+alarm_control_panel:
+  - platform: manual
+    name: "Auré Alarma"
+    unique_id: aure_alarma
+    code_arm_required: false
+    arming_time: 60
+    delay_time: 30
+    trigger_time: 180
+    disarm_after_trigger: false
+    armed_home:
+      arming_time: 0
+      delay_time: 0
+    armed_night:
+      arming_time: 0
+      delay_time: 0
+
+input_boolean:
+  aure_vacaciones: {name: "Auré · Modo vacaciones", icon: mdi:palm-tree}
+  aure_vacaciones_alarma: {name: "Auré · Armar la alarma en vacaciones", icon: mdi:shield-home, initial: true}
+  aure_vacaciones_simular: {name: "Auré · Simular presencia en vacaciones", icon: mdi:lightbulb-auto, initial: true}
+
+input_text:
+  aure_alarma_sensores: {name: "Auré · Sensores extra de la alarma (movimiento, separados por comas)", max: 255, icon: mdi:motion-sensor}
+  aure_alarma_sirena: {name: "Auré · Sirena (siren./switch.)", max: 120, icon: mdi:alarm-light}
+  aure_valvula_agua: {name: "Auré · Válvula general de agua (valve./switch.)", max: 120, icon: mdi:valve}
+  aure_simulacion_luces: {name: "Auré · Luces para simular presencia (vacío = todas)", max: 255, icon: mdi:lightbulb-group}
+  aure_simulacion_actual: {name: "Auré · Luces encendidas por la simulación", max: 255}
+  aure_puertas_avisadas: {name: "Auré · Puertas/ventanas ya avisadas", max: 255}
+
+input_number:
+  aure_puerta_minutos: {name: "Auré · Avisar de puerta/ventana abierta tras", min: 1, max: 120, step: 1, initial: 10, unit_of_measurement: min, icon: mdi:door-open}
+
+template:
+  - binary_sensor:
+      - name: "Auré · Intrusión"
+        unique_id: aure_intrusion
+        device_class: safety
+        state: >
+          {% set extra = states('input_text.aure_alarma_sensores').split(',') | map('trim') | select('match', '^binary_sensor\\.') | list %}
+          {% set perimetro = states.binary_sensor | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'in', ['door', 'window', 'opening', 'garage_door'])
+               | selectattr('state', 'eq', 'on') | map(attribute='entity_id') | list %}
+          {% set mov = extra | select('is_state', 'on') | list %}
+          {{ (perimetro + mov) | count > 0 }}
+        attributes:
+          abiertos: >
+            {% set extra = states('input_text.aure_alarma_sensores').split(',') | map('trim') | select('match', '^binary_sensor\\.') | list %}
+            {{ (states.binary_sensor | selectattr('attributes.device_class', 'defined')
+                 | selectattr('attributes.device_class', 'in', ['door', 'window', 'opening', 'garage_door'])
+                 | selectattr('state', 'eq', 'on') | map(attribute='name') | list
+                + (extra | select('is_state', 'on') | map('state_attr', 'friendly_name') | list)) | join(', ') }}
+      - name: "Auré · Agua detectada"
+        unique_id: aure_agua_detectada
+        device_class: moisture
+        state: >
+          {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'eq', 'moisture') | rejectattr('entity_id', 'search', 'aure_')
+             | selectattr('state', 'eq', 'on') | list | count > 0 }}
+      - name: "Auré · Humo o gas detectado"
+        unique_id: aure_humo_gas
+        device_class: smoke
+        state: >
+          {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'in', ['smoke', 'gas', 'carbon_monoxide']) | rejectattr('entity_id', 'search', 'aure_')
+             | selectattr('state', 'eq', 'on') | list | count > 0 }}
+
+script:
+  aure_simular_presencia:
+    alias: "Auré · Simular presencia (un paso)"
+    mode: single
+    variables:
+      lista: >
+        {% set l = states('input_text.aure_simulacion_luces').split(',') | map('trim') | select('match', '^light\\.') | list %}
+        {{ l if l else (states.light | map(attribute='entity_id') | list) }}
+      antes: "{{ states('input_text.aure_simulacion_actual').split(',') | map('trim') | select('match', '^light\\.') | list }}"
+      nuevas: "{{ (lista | shuffle)[:([1, 2] | random)] if lista else [] }}"
+    sequence:
+      - if: "{{ antes | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target: {entity_id: "{{ antes }}"}
+            continue_on_error: true
+      - if: "{{ nuevas | count > 0 }}"
+        then:
+          - action: light.turn_on
+            target: {entity_id: "{{ nuevas }}"}
+            continue_on_error: true
+      - action: input_text.set_value
+        target: {entity_id: input_text.aure_simulacion_actual}
+        data: {value: "{{ nuevas | join(',') }}"}
+
+automation:
+  - id: aure_alarma_disparo
+    alias: "Auré · Alarma: disparo"
+    description: "Con la alarma armada, si se abre una puerta/ventana (o un sensor extra) la dispara. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.aure_intrusion
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: alarm_control_panel.aure_alarma
+        state: [armed_away, armed_night, armed_home, armed_vacation]
+    actions:
+      - action: alarm_control_panel.alarm_trigger
+        target: {entity_id: alarm_control_panel.aure_alarma}
+
+  - id: aure_alarma_sonando
+    alias: "Auré · Alarma: sonando"
+    description: "Cuando la alarma salta: sirena, luces y aviso crítico. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: alarm_control_panel.aure_alarma
+        to: triggered
+    actions:
+      - action: script.aure_avisar
+        data:
+          titulo: "¡Alarma!"
+          texto: "Se ha abierto: {{ state_attr('binary_sensor.aure_intrusion', 'abiertos') or 'un sensor' }}."
+          prioridad: critica
+          grupo: seguridad
+      - action: script.aure_encender_apagar
+        data: {entidad: "{{ states('input_text.aure_alarma_sirena') }}", encender: true}
+      - action: light.turn_on
+        target: {entity_id: all}
+        continue_on_error: true
+
+  - id: aure_alarma_apagar_sirena
+    alias: "Auré · Alarma: apagar la sirena al desarmar"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: alarm_control_panel.aure_alarma
+        to: disarmed
+    actions:
+      - action: script.aure_encender_apagar
+        data: {entidad: "{{ states('input_text.aure_alarma_sirena') }}", encender: false}
+
+  - id: aure_vacaciones
+    alias: "Auré · Modo vacaciones"
+    description: "Al activarlo arma la alarma (si se quiere); al desactivarlo la desarma y apaga la simulación. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.aure_vacaciones
+    actions:
+      - if: "{{ is_state('input_boolean.aure_vacaciones', 'on') }}"
+        then:
+          - if: "{{ is_state('input_boolean.aure_vacaciones_alarma', 'on') }}"
+            then:
+              - action: alarm_control_panel.alarm_arm_vacation
+                target: {entity_id: alarm_control_panel.aure_alarma}
+                continue_on_error: true
+          - action: script.aure_avisar
+            data: {titulo: "Modo vacaciones activado", texto: "Vigilo la casa y simulo que hay alguien por las noches.", grupo: seguridad}
+        else:
+          - action: alarm_control_panel.alarm_disarm
+            target: {entity_id: alarm_control_panel.aure_alarma}
+            continue_on_error: true
+          - action: script.aure_avisar
+            data: {titulo: "Bienvenido a casa", texto: "Modo vacaciones desactivado y alarma desarmada.", grupo: seguridad}
+
+  - id: aure_vacaciones_simulacion
+    alias: "Auré · Vacaciones: simular presencia"
+    description: "En vacaciones, de la puesta de sol a medianoche enciende 1-2 luces al azar cada 20-40 min. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/20"
+    conditions:
+      - condition: state
+        entity_id: [input_boolean.aure_vacaciones, input_boolean.aure_vacaciones_simular]
+        state: "on"
+      - condition: sun
+        after: sunset
+        after_offset: "-00:20:00"
+      - condition: time
+        before: "23:59:00"
+      - "{{ [true, true, false] | random }}"
+    actions:
+      - action: script.aure_simular_presencia
+
+  - id: aure_vacaciones_simulacion_fin
+    alias: "Auré · Vacaciones: apagar la simulación"
+    mode: single
+    triggers:
+      - trigger: time
+        at: "00:20:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.aure_vacaciones
+        state: "on"
+    actions:
+      - action: light.turn_off
+        target: {entity_id: "{{ states('input_text.aure_simulacion_actual').split(',') | map('trim') | select('match', '^light\\.') | list }}"}
+        continue_on_error: true
+      - action: input_text.set_value
+        target: {entity_id: input_text.aure_simulacion_actual}
+        data: {value: ""}
+
+  - id: aure_fuga_agua
+    alias: "Auré · Fuga de agua"
+    description: "Si un sensor detecta agua: cierra la válvula general (si la hay) y avisa. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.aure_agua_detectada
+        to: "on"
+    actions:
+      - variables:
+          donde: >
+            {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'eq', 'moisture') | rejectattr('entity_id', 'search', 'aure_')
+               | selectattr('state', 'eq', 'on') | map(attribute='name') | join(', ') }}
+          valvula: "{{ states('input_text.aure_valvula_agua') }}"
+      - action: script.aure_encender_apagar
+        data: {entidad: "{{ valvula }}", encender: false}
+      - action: script.aure_avisar
+        data:
+          titulo: "Fuga de agua"
+          texto: "Agua detectada en: {{ donde }}.{{ ' He cerrado la llave general.' if valvula | length > 5 else '' }}"
+          prioridad: critica
+          grupo: agua
+
+  - id: aure_humo_gas
+    alias: "Auré · Humo o gas"
+    description: "Si se detecta humo, gas o monóxido: enciende las luces y avisa. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.aure_humo_o_gas_detectado
+        to: "on"
+    actions:
+      - variables:
+          donde: >
+            {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'in', ['smoke', 'gas', 'carbon_monoxide']) | rejectattr('entity_id', 'search', 'aure_')
+               | selectattr('state', 'eq', 'on') | map(attribute='name') | join(', ') }}
+      - action: light.turn_on
+        target: {entity_id: all}
+        continue_on_error: true
+      - action: script.aure_avisar
+        data:
+          titulo: "¡Humo o gas!"
+          texto: "Detectado en: {{ donde }}. Sal de casa si no estás seguro y llama al 112."
+          prioridad: critica
+          grupo: humo
+
+  - id: aure_puertas_abiertas
+    alias: "Auré · Puerta o ventana abierta"
+    description: "De noche, en vacaciones o con la alarma armada, avisa si una puerta/ventana lleva abierta más de lo indicado. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - >
+        {{ now().hour >= 23 or now().hour < 7
+           or is_state('input_boolean.aure_vacaciones', 'on')
+           or states('alarm_control_panel.aure_alarma') not in ['disarmed', 'unavailable', 'unknown'] }}
+    actions:
+      - variables:
+          mins: "{{ states('input_number.aure_puerta_minutos') | int(10) }}"
+          abiertas: >
+            {{ states.binary_sensor | selectattr('attributes.device_class', 'defined')
+               | selectattr('attributes.device_class', 'in', ['door', 'window', 'opening', 'garage_door'])
+               | selectattr('state', 'eq', 'on')
+               | selectattr('last_changed', 'lt', now() - timedelta(minutes=mins))
+               | map(attribute='entity_id') | list | sort }}
+          ya: "{{ states('input_text.aure_puertas_avisadas').split(',') | reject('eq', '') | list | sort }}"
+      - if: "{{ abiertas | count > 0 and abiertas != ya }}"
+        then:
+          - action: script.aure_avisar
+            data:
+              titulo: "Se ha quedado abierto"
+              texto: "{{ abiertas | map('state_attr', 'friendly_name') | join(', ') }} lleva{{ 'n' if abiertas | count > 1 else '' }} más de {{ mins }} min abierto{{ 's' if abiertas | count > 1 else '' }}."
+              prioridad: alta
+              grupo: puertas
+      - action: input_text.set_value
+        target: {entity_id: input_text.aure_puertas_avisadas}
+        data: {value: "{{ abiertas | join(',') }}"}
+
+  - id: aure_seguridad_voz
+    alias: "Auré · Seguridad por voz"
+    description: "«Activa la alarma», «desactiva la alarma», «me voy de vacaciones», «ya he vuelto». Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: conversation
+        id: armar
+        command: ["(activa|arma|conecta|pon) la alarma", "(activa|arma|conecta|pon) la alarma (total|completa)"]
+      - trigger: conversation
+        id: noche
+        command: ["(activa|arma|pon) la alarma de noche", "modo noche con alarma"]
+      - trigger: conversation
+        id: desarmar
+        command: ["(desactiva|desarma|desconecta|quita) la alarma"]
+      - trigger: conversation
+        id: vacaciones
+        command: ["(me voy|nos vamos) de vacaciones", "(activa|pon) el modo vacaciones"]
+      - trigger: conversation
+        id: vuelta
+        command: ["(ya he vuelto|ya hemos vuelto|estamos en casa) [de vacaciones]", "(desactiva|quita) el modo vacaciones"]
+    actions:
+      - choose:
+          - conditions: "{{ trigger.id == 'armar' }}"
+            sequence:
+              - set_conversation_response: "Activo la alarma. Tienes un minuto para salir."
+              - action: alarm_control_panel.alarm_arm_away
+                target: {entity_id: alarm_control_panel.aure_alarma}
+          - conditions: "{{ trigger.id == 'noche' }}"
+            sequence:
+              - set_conversation_response: "Alarma de noche activada: vigilo puertas y ventanas."
+              - action: alarm_control_panel.alarm_arm_night
+                target: {entity_id: alarm_control_panel.aure_alarma}
+          - conditions: "{{ trigger.id == 'desarmar' }}"
+            sequence:
+              - set_conversation_response: "Alarma desactivada."
+              - action: alarm_control_panel.alarm_disarm
+                target: {entity_id: alarm_control_panel.aure_alarma}
+          - conditions: "{{ trigger.id == 'vacaciones' }}"
+            sequence:
+              - set_conversation_response: "Modo vacaciones activado. Que lo disfrutéis."
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.aure_vacaciones}
+          - conditions: "{{ trigger.id == 'vuelta' }}"
+            sequence:
+              - set_conversation_response: "Bienvenidos a casa. Quito el modo vacaciones."
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.aure_vacaciones}

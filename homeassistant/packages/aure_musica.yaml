@@ -1,0 +1,134 @@
+# Auré · Música en varias habitaciones con Music Assistant. El instalador crea en Music Assistant
+# los altavoces de cada sala y aquí escribe qué altavoz hay en cada una. Creado por Claude.
+input_text:
+  aure_musica_salas:
+    name: "Auré · Altavoces por sala (sala=media_player.x, …)"
+    icon: mdi:speaker-multiple
+    max: 255
+
+script:
+  aure_musica_en:
+    alias: "Auré · Música en una o varias salas"
+    description: >
+      Pone música con Music Assistant en las salas indicadas (o en toda la casa) y agrupa los altavoces
+      para que suenen a la vez. q = qué poner, salas = lista de salas o «todas», tipo = track, artist,
+      album, playlist o radio.
+    icon: mdi:speaker-wireless
+    mode: restart
+    fields:
+      q: {description: Qué poner, example: música chill}
+      salas: {description: "Salas separadas por comas, o «todas»", example: "salón, cocina"}
+      tipo: {description: track, artist, album, playlist o radio, example: playlist}
+    variables:
+      mapa: >
+        {% set ns = namespace(l=[]) %}
+        {% for par in states('input_text.aure_musica_salas').split(',') %}
+          {% set kv = par.split('=') %}
+          {% if kv | count == 2 and kv[1] | trim | regex_match('^media_player\\.') %}
+            {% set ns.l = ns.l + [[kv[0] | trim | lower, kv[1] | trim]] %}
+          {% endif %}
+        {% endfor %}
+        {{ dict(ns.l) }}
+      todos_ma: "{{ integration_entities('music_assistant') | select('match', '^media_player\\.') | list }}"
+      pedidas: "{{ (salas | default('todas') | string | lower).replace(' y ', ',').split(',') | map('trim') | reject('eq', '') | list }}"
+      altavoces: >
+        {% if 'todas' in pedidas or 'toda la casa' in pedidas %}
+          {{ (mapa.values() | list) if mapa else todos_ma }}
+        {% else %}
+          {% set ns = namespace(l=[]) %}
+          {% for s in pedidas %}
+            {% set s2 = s | regex_replace('^(el|la|los|las) ', '') %}
+            {% if s2 in mapa %}{% set ns.l = ns.l + [mapa[s2]] %}{% endif %}
+          {% endfor %}
+          {{ ns.l }}
+        {% endif %}
+      t: "{{ tipo | default('playlist') }}"
+    sequence:
+      - if: "{{ altavoces | count == 0 }}"
+        then:
+          - stop: "No hay altavoces para esas salas"
+      - action: music_assistant.search
+        data:
+          config_entry_id: "{{ config_entry_id(altavoces[0]) }}"
+          name: "{{ q }}"
+          media_type: ["{{ 'track' if t == 'artist' else t }}"]
+          limit: 5
+        response_variable: res
+        continue_on_error: true
+      - variables:
+          clave: "{{ {'track': 'tracks', 'artist': 'tracks', 'album': 'albums', 'playlist': 'playlists', 'radio': 'radio'}.get(t, 'playlists') }}"
+          uri: "{{ (res[clave][0].uri if res is defined and res[clave] is defined and res[clave] | count > 0 else q) }}"
+      - action: music_assistant.play_media
+        target: {entity_id: "{{ altavoces[0] }}"}
+        data:
+          media_id: "{{ uri }}"
+          media_type: "{{ 'track' if t == 'artist' else t }}"
+          enqueue: replace
+          radio_mode: "{{ t in ['artist', 'track'] }}"
+        continue_on_error: true
+      - if: "{{ altavoces | count > 1 }}"
+        then:
+          - action: media_player.join
+            target: {entity_id: "{{ altavoces[0] }}"}
+            data: {group_members: "{{ altavoces[1:] }}"}
+            continue_on_error: true
+
+automation:
+  - id: aure_musica_salas_voz
+    alias: "Auré · Música en salas por voz"
+    description: "«Pon música en toda la casa», «pon jazz en toda la casa», «pon música en la cocina», «para la música en toda la casa». Creado por Claude."
+    mode: restart
+    triggers:
+      - trigger: conversation
+        id: toda
+        command:
+          - "(pon|ponme) [la] música en toda la casa"
+          - "(pon|ponme) {busqueda} en toda la casa"
+      - trigger: conversation
+        id: sala
+        command:
+          - "(pon|ponme) [la] música en [el|la] {sala}"
+          - "(pon|ponme) (música|canciones|una playlist|la playlist|la radio) (de|del) {busqueda} en [el|la] {sala}"
+      - trigger: conversation
+        id: parar
+        command:
+          - "(para|apaga|quita) la música en toda la casa"
+          - "(para|apaga|quita) la música [de|en] [el|la] {sala}"
+    actions:
+      - variables:
+          sala: "{{ (trigger.slots.sala | default('todas')) if trigger.id != 'toda' else 'todas' }}"
+          q: >
+            {% set s = trigger.slots.busqueda | default('') | lower %}
+            {{ s if s else 'música para casa' }}
+          mapa_txt: "{{ states('input_text.aure_musica_salas') | lower }}"
+      - choose:
+          - conditions: "{{ trigger.id == 'parar' }}"
+            sequence:
+              - set_conversation_response: "Paro la música."
+              - action: media_player.media_pause
+                target:
+                  entity_id: "{{ integration_entities('music_assistant') | select('match', '^media_player\\.') | list }}"
+                continue_on_error: true
+          - conditions: "{{ trigger.id == 'sala' and (sala | lower) is search('tele') }}"
+            sequence:
+              - set_conversation_response: "Pongo {{ q if trigger.slots.busqueda is defined else 'música' }} en la tele."
+              - action: script.turn_on
+                target: {entity_id: script.aure_poner_en_tele}
+                data:
+                  variables:
+                    q: "{{ q if trigger.slots.busqueda is defined else 'éxitos españa' }}"
+                    spotify: true
+                    tipo: "{{ 'artist' if trigger.slots.busqueda is defined else 'playlist' }}"
+                    modo: exacto
+          - conditions: "{{ trigger.id == 'sala' and (sala | lower | regex_replace('^(el|la) ', '')) not in mapa_txt }}"
+            sequence:
+              - set_conversation_response: "No tengo ningún altavoz en {{ sala }}."
+        default:
+          - set_conversation_response: "Pongo {{ q }} en {{ 'toda la casa' if sala == 'todas' else sala }}."
+          - action: script.turn_on
+            target: {entity_id: script.aure_musica_en}
+            data:
+              variables:
+                q: "{{ q }}"
+                salas: "{{ sala }}"
+                tipo: "{{ 'playlist' if 'música' in q or 'playlist' in q else 'artist' }}"

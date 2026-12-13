@@ -1,0 +1,34 @@
+# Auré · Avisos. Un solo sitio para avisar: notificación en Home Assistant y evento
+# «aure_aviso» que la app recibe aunque esté cerrada. Creado por Claude.
+script:
+  aure_avisar:
+    alias: "Auré · Avisar"
+    description: "Manda un aviso a la app (también con la app cerrada). prioridad: normal, alta o critica."
+    icon: mdi:bell-ring
+    mode: queued
+    fields:
+      titulo:
+        description: Título corto
+        example: Fuga de agua
+      texto:
+        description: Qué pasa y qué hacer
+        example: Se ha detectado agua en la cocina.
+      prioridad:
+        description: normal, alta o critica
+        example: alta
+      grupo:
+        description: Tipo de aviso (seguridad, agua, piscina, riego, pedido…)
+        example: seguridad
+    sequence:
+      - event: aure_aviso
+        event_data:
+          titulo: "{{ titulo | default('Auré') }}"
+          texto: "{{ texto | default('') }}"
+          prioridad: "{{ prioridad | default('normal') }}"
+          grupo: "{{ grupo | default('general') }}"
+          hora: "{{ now().isoformat() }}"
+      - action: persistent_notification.create
+        data:
+          notification_id: "aure_aviso_{{ grupo | default('general') }}"
+          title: "{{ titulo | default('Auré') }}"
+          message: "{{ texto | default('') }}"

@@ -1,0 +1,233 @@
+# Auré · Piscina y jardín. Todo viene apagado: el instalador activa lo que tenga el cliente
+# y escribe sus entidades en los campos «Auré · …». Creado por Claude.
+input_boolean:
+  aure_piscina_activa: {name: "Auré · Piscina automática", icon: mdi:pool}
+  aure_piscina_antiheladas: {name: "Auré · Piscina antiheladas", icon: mdi:snowflake-alert}
+  aure_riego_activo: {name: "Auré · Riego automático", icon: mdi:sprinkler-variant}
+
+input_text:
+  aure_piscina_bomba: {name: "Auré · Bomba de la piscina (switch./valve.)", max: 120, icon: mdi:pump}
+  aure_piscina_precio: {name: "Auré · Sensor de precio de la luz", max: 120, initial: sensor.esios_pvpc, icon: mdi:cash}
+  aure_piscina_cloro: {name: "Auré · Sensor de cloro/ORP de la piscina", max: 120, icon: mdi:flask}
+  aure_piscina_ph: {name: "Auré · Sensor de pH de la piscina", max: 120, icon: mdi:ph}
+  aure_riego_zonas: {name: "Auré · Zonas de riego (separadas por comas)", max: 255, icon: mdi:sprinkler}
+  aure_riego_tiempo: {name: "Auré · Previsión del tiempo para el riego", max: 120, initial: weather.forecast_casa, icon: mdi:weather-rainy}
+
+input_select:
+  aure_piscina_modo:
+    name: "Auré · Cuándo depurar"
+    options: [horas_mas_baratas, horario_fijo]
+    icon: mdi:clock-outline
+  aure_riego_frecuencia:
+    name: "Auré · Frecuencia de riego"
+    options: [diario, dias_alternos, lunes_miercoles_viernes]
+    icon: mdi:calendar
+
+input_number:
+  aure_piscina_horas: {name: "Auré · Horas de depuración al día", min: 1, max: 24, step: 1, initial: 6, unit_of_measurement: h, icon: mdi:timer}
+  aure_piscina_cloro_min: {name: "Auré · Cloro/ORP mínimo", min: 0, max: 900, step: 0.1, initial: 650, icon: mdi:arrow-down}
+  aure_piscina_cloro_max: {name: "Auré · Cloro/ORP máximo", min: 0, max: 900, step: 0.1, initial: 780, icon: mdi:arrow-up}
+  aure_piscina_ph_min: {name: "Auré · pH mínimo", min: 6, max: 8.5, step: 0.1, initial: 7.2, icon: mdi:arrow-down}
+  aure_piscina_ph_max: {name: "Auré · pH máximo", min: 6, max: 8.5, step: 0.1, initial: 7.6, icon: mdi:arrow-up}
+  aure_riego_minutos: {name: "Auré · Minutos de riego por zona", min: 1, max: 60, step: 1, initial: 10, unit_of_measurement: min, icon: mdi:timer-sand}
+  aure_riego_lluvia_prob: {name: "Auré · No regar si la probabilidad de lluvia supera", min: 0, max: 100, step: 5, initial: 60, unit_of_measurement: "%", icon: mdi:weather-pouring}
+  aure_riego_lluvia_mm: {name: "Auré · No regar si van a caer más de", min: 0, max: 20, step: 0.5, initial: 2, unit_of_measurement: mm, icon: mdi:water}
+
+input_datetime:
+  aure_piscina_inicio: {name: "Auré · Hora de inicio de la depuración (horario fijo)", has_date: false, has_time: true, initial: "10:00:00"}
+  aure_riego_hora: {name: "Auré · Hora del riego", has_date: false, has_time: true, initial: "07:00:00"}
+
+script:
+  aure_encender_apagar:
+    alias: "Auré · Encender o apagar cualquier aparato"
+    description: "Enciende/abre o apaga/cierra un switch, valve, light, fan o input_boolean."
+    mode: parallel
+    fields:
+      entidad: {description: Entidad, example: switch.bomba_piscina}
+      encender: {description: "true para encender/abrir", example: true}
+    sequence:
+      - if: "{{ entidad | default('') | string | length > 3 }}"
+        then:
+          - if: "{{ entidad.startswith('valve.') }}"
+            then:
+              - action: "{{ 'valve.open_valve' if encender | bool else 'valve.close_valve' }}"
+                target: {entity_id: "{{ entidad }}"}
+                continue_on_error: true
+            else:
+              - action: "{{ 'homeassistant.turn_on' if encender | bool else 'homeassistant.turn_off' }}"
+                target: {entity_id: "{{ entidad }}"}
+                continue_on_error: true
+
+  aure_regar:
+    alias: "Auré · Regar ahora"
+    description: "Riega las zonas configuradas una detrás de otra. minutos opcional."
+    icon: mdi:sprinkler-variant
+    mode: single
+    fields:
+      minutos: {description: Minutos por zona, example: 10}
+    variables:
+      zonas: "{{ states('input_text.aure_riego_zonas').split(',') | map('trim') | select('match', '^(switch|valve|input_boolean)\\.') | list }}"
+      mins: "{{ minutos | default(states('input_number.aure_riego_minutos')) | int(10) }}"
+    sequence:
+      - if: "{{ zonas | count == 0 }}"
+        then:
+          - stop: "No hay zonas de riego configuradas"
+      - repeat:
+          for_each: "{{ zonas }}"
+          sequence:
+            - action: script.aure_encender_apagar
+              data: {entidad: "{{ repeat.item }}", encender: true}
+            - delay: {minutes: "{{ mins }}"}
+            - action: script.aure_encender_apagar
+              data: {entidad: "{{ repeat.item }}", encender: false}
+
+  aure_parar_riego:
+    alias: "Auré · Parar el riego"
+    mode: single
+    sequence:
+      - action: script.turn_off
+        target: {entity_id: script.aure_regar}
+      - repeat:
+          for_each: "{{ states('input_text.aure_riego_zonas').split(',') | map('trim') | select('match', '^(switch|valve|input_boolean)\\.') | list }}"
+          sequence:
+            - action: script.aure_encender_apagar
+              data: {entidad: "{{ repeat.item }}", encender: false}
+
+automation:
+  - id: aure_piscina_depuracion
+    alias: "Auré · Piscina: depurar en las horas más baratas"
+    description: "Cada hora decide si la bomba debe estar en marcha (horas más baratas del PVPC u horario fijo). Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: 1
+      - trigger: state
+        entity_id: [input_boolean.aure_piscina_activa, input_select.aure_piscina_modo, input_number.aure_piscina_horas]
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.aure_piscina_activa
+        state: "on"
+      - "{{ states('input_text.aure_piscina_bomba') | regex_match('^(switch|valve|input_boolean|fan)\\.') }}"
+    actions:
+      - variables:
+          bomba: "{{ states('input_text.aure_piscina_bomba') }}"
+          horas: "{{ states('input_number.aure_piscina_horas') | int(6) }}"
+          sensor_precio: "{{ states('input_text.aure_piscina_precio') or 'sensor.esios_pvpc' }}"
+          mejores: >
+            {% set ns = namespace(l=[]) %}
+            {% for hh in range(24) %}
+              {% set p = state_attr(sensor_precio, 'price_%02dh' % hh) %}
+              {% if p is number %}{% set ns.l = ns.l + [[p, hh]] %}{% endif %}
+            {% endfor %}
+            {{ (ns.l | sort(attribute='0'))[:horas] | map(attribute='1') | list }}
+          inicio: "{{ (states('input_datetime.aure_piscina_inicio')[:2]) | int(10) }}"
+          en_horario: >
+            {% set h = now().hour %}
+            {% if is_state('input_select.aure_piscina_modo', 'horas_mas_baratas') and mejores | count >= horas %}
+              {{ h in mejores }}
+            {% else %}
+              {{ (h - inicio) % 24 < horas }}
+            {% endif %}
+          helada: >
+            {{ is_state('input_boolean.aure_piscina_antiheladas', 'on') and
+               (state_attr(states('input_text.aure_riego_tiempo'), 'temperature') | float(10)) <= 1 }}
+          debe: "{{ en_horario or helada }}"
+          esta: "{{ states(bomba) in ['on', 'open', 'opening'] }}"
+      - if: "{{ debe != esta }}"
+        then:
+          - action: script.aure_encender_apagar
+            data: {entidad: "{{ bomba }}", encender: "{{ debe }}"}
+
+  - id: aure_piscina_quimica
+    alias: "Auré · Piscina: aviso de cloro o pH"
+    description: "Avisa si el cloro/ORP o el pH llevan 30 minutos fuera de rango (máximo un aviso cada 12 h). Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >
+          {% set c = states(states('input_text.aure_piscina_cloro')) | float(-1) %}
+          {% set p = states(states('input_text.aure_piscina_ph')) | float(-1) %}
+          {{ (c >= 0 and (c < states('input_number.aure_piscina_cloro_min') | float or c > states('input_number.aure_piscina_cloro_max') | float))
+             or (p >= 0 and (p < states('input_number.aure_piscina_ph_min') | float or p > states('input_number.aure_piscina_ph_max') | float)) }}
+        for: {minutes: 30}
+    conditions:
+      - "{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds() > 43200 }}"
+    actions:
+      - variables:
+          c: "{{ states(states('input_text.aure_piscina_cloro')) }}"
+          p: "{{ states(states('input_text.aure_piscina_ph')) }}"
+      - action: script.aure_avisar
+        data:
+          titulo: "Revisa la piscina"
+          texto: "Valores fuera de rango: cloro/ORP {{ c }}, pH {{ p }}."
+          prioridad: alta
+          grupo: piscina
+
+  - id: aure_riego_programado
+    alias: "Auré · Riego: programado según la previsión"
+    description: "A la hora indicada riega las zonas, salvo que vaya a llover. Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: time
+        at: input_datetime.aure_riego_hora
+    conditions:
+      - condition: state
+        entity_id: input_boolean.aure_riego_activo
+        state: "on"
+      - >
+        {% set f = states('input_select.aure_riego_frecuencia') %}
+        {% if f == 'dias_alternos' %}{{ now().timetuple().tm_yday % 2 == 0 }}
+        {% elif f == 'lunes_miercoles_viernes' %}{{ now().weekday() in [0, 2, 4] }}
+        {% else %}true{% endif %}
+    actions:
+      - variables:
+          tiempo: "{{ states('input_text.aure_riego_tiempo') }}"
+      - action: weather.get_forecasts
+        target: {entity_id: "{{ tiempo }}"}
+        data: {type: daily}
+        response_variable: prevision
+        continue_on_error: true
+      - variables:
+          hoy: "{{ (prevision[tiempo].forecast | default([]))[0] if prevision is defined and tiempo in prevision else {} }}"
+          prob: "{{ hoy.precipitation_probability | default(0) | float(0) }}"
+          mm: "{{ hoy.precipitation | default(0) | float(0) }}"
+      - if: "{{ prob >= states('input_number.aure_riego_lluvia_prob') | float(60) or mm >= states('input_number.aure_riego_lluvia_mm') | float(2) }}"
+        then:
+          - action: script.aure_avisar
+            data:
+              titulo: "Hoy no riego"
+              texto: "Va a llover ({{ prob | int }} %, {{ mm }} mm). Ahorro el agua."
+              prioridad: normal
+              grupo: riego
+        else:
+          - action: script.turn_on
+            target: {entity_id: script.aure_regar}
+
+  - id: aure_riego_voz
+    alias: "Auré · Riego por voz"
+    description: "«Riega el jardín», «para el riego». Creado por Claude."
+    mode: single
+    triggers:
+      - trigger: conversation
+        id: regar
+        command:
+          - "(riega|regar|pon el riego|enciende el riego|activa el riego) [el jardín|las plantas|el césped|ahora]"
+      - trigger: conversation
+        id: parar
+        command:
+          - "(para|apaga|detén|deten|quita) el riego"
+    actions:
+      - if: "{{ trigger.id == 'regar' }}"
+        then:
+          - if: "{{ states('input_text.aure_riego_zonas') | length < 5 }}"
+            then:
+              - set_conversation_response: "No tengo zonas de riego configuradas todavía."
+            else:
+              - set_conversation_response: "Riego el jardín."
+              - action: script.turn_on
+                target: {entity_id: script.aure_regar}
+        else:
+          - set_conversation_response: "Paro el riego."
+          - action: script.aure_parar_riego
