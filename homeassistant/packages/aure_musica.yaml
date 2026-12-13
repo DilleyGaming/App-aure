@@ -16,9 +16,9 @@ script:
     icon: mdi:speaker-wireless
     mode: restart
     fields:
-      q: {description: Qué poner, example: música chill}
+      q: {description: "Qué poner", example: "música chill"}
       salas: {description: "Salas separadas por comas, o «todas»", example: "salón, cocina"}
-      tipo: {description: track, artist, album, playlist o radio, example: playlist}
+      tipo: {description: "track, artist, album, playlist o radio", example: playlist}
     variables:
       mapa: >
         {% set ns = namespace(l=[]) %}

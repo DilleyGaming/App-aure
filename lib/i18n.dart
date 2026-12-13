@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -18,11 +20,77 @@ class I18n extends ChangeNotifier {
   bool get rtl => idioma == Idioma.ar;
   TextDirection get direccion => rtl ? TextDirection.rtl : TextDirection.ltr;
 
+  /// Idioma automático: la app contesta en el idioma en que le hablan (y la primera vez
+  /// arranca en el idioma del móvil).
+  bool automatico = true;
+
   Future<void> cargar() async {
     final guardado = await _almacen.read(key: 'idioma');
+    automatico = (await _almacen.read(key: 'idioma_auto')) != '0';
+    if (guardado == null) {
+      // Primera vez: el idioma del móvil, si Auré lo habla.
+      final delMovil = PlatformDispatcher.instance.locale.languageCode;
+      for (final id in Idioma.values) {
+        if (id.name == delMovil) idioma = id;
+      }
+      return;
+    }
     for (final id in Idioma.values) {
       if (id.name == guardado) idioma = id;
     }
+  }
+
+  Future<void> cambiarAutomatico(bool valor) async {
+    automatico = valor;
+    notifyListeners();
+    await _almacen.write(key: 'idioma_auto', value: valor ? '1' : '0');
+  }
+
+  /// «Habla en inglés», «speak Spanish», «تكلم بالعربية»… Cambia de idioma y devuelve la
+  /// confirmación ya en el idioma nuevo (null si la frase no es eso).
+  Future<String?> cambioPorFrase(String frase) async {
+    final f = frase.toLowerCase().trim();
+    final pide = RegExp(r'^(?:oye\s+)?(?:hablame|háblame|habla|contesta|responde|speak|talk|answer|parle|parlez|говори|बोलो|تكلم|تحدث|كلمني)(?:\s|$)').hasMatch(f) ||
+        f.contains('in english') || f.contains('en inglés') || f.contains('en español') || f.contains('بالعربي');
+    if (!pide) return null;
+    const pistas = <Idioma, List<String>>{
+      Idioma.es: ['español', 'castellano', 'spanish', 'espagnol', 'испански', 'الإسبانية'],
+      Idioma.en: ['inglés', 'ingles', 'english', 'anglais', 'английск', 'الإنجليزية', 'انجليزي'],
+      Idioma.ar: ['árabe', 'arabe', 'arabic', 'بالعربية', 'بالعربي', 'العربية', 'арабск'],
+      Idioma.fr: ['francés', 'frances', 'french', 'français', 'francais', 'французск'],
+      Idioma.ru: ['ruso', 'russian', 'russe', 'русск', 'по-русски'],
+      Idioma.hi: ['hindi', 'हिंदी', 'хинди'],
+    };
+    for (final e in pistas.entries) {
+      if (e.value.any(f.contains)) {
+        await cambiar(e.key);
+        return t('idioma.cambiado');
+      }
+    }
+    return null;
+  }
+
+  /// Adivina el idioma de una frase (escritura o palabras muy comunes). null si no está claro.
+  static Idioma? detectar(String frase) {
+    final f = ' ${frase.toLowerCase()} ';
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(f)) return Idioma.ar;
+    if (RegExp(r'[\u0400-\u04FF]').hasMatch(f)) return Idioma.ru;
+    if (RegExp(r'[\u0900-\u097F]').hasMatch(f)) return Idioma.hi;
+    int cuenta(List<String> palabras) => palabras.where((p) => f.contains(' $p ')).length;
+    final en = cuenta(['the', 'please', 'turn', 'on', 'off', 'what', 'is', 'are', 'my', 'lights', 'light', 'play', 'open', 'close', 'set', 'how', 'can', 'you', 'and', 'in', 'to', 'it', 'weather', 'today']);
+    final es = cuenta(['el', 'la', 'los', 'las', 'por', 'favor', 'enciende', 'apaga', 'pon', 'que', 'qué', 'de', 'en', 'y', 'mi', 'luz', 'luces', 'abre', 'cierra', 'tiempo', 'hoy', 'cómo', 'como', 'es']);
+    final fr = cuenta(['le', 'les', 'des', 'allume', 'éteins', 'eteins', 'mets', 'est', 'quel', 'quelle', 'lumière', 'lumiere', 'ouvre', 'ferme', 'merci', 'aujourd\'hui', 'et', 'du']);
+    final mejor = [(Idioma.en, en), (Idioma.es, es), (Idioma.fr, fr)]..sort((a, b) => b.$2.compareTo(a.$2));
+    // Solo cuando gana con claridad (dos palabras de ventaja como mínimo).
+    if (mejor[0].$2 >= 2 && mejor[0].$2 - mejor[1].$2 >= 2) return mejor[0].$1;
+    return null;
+  }
+
+  /// Idioma automático: si te hablan en otro idioma, Auré cambia a ese idioma.
+  Future<void> seguirFrase(String frase) async {
+    if (!automatico) return;
+    final d = detectar(frase);
+    if (d != null && d != idioma) await cambiar(d);
   }
 
   /// Se llama al cambiar de idioma (por ejemplo, para traducir los accesos directos).
@@ -78,6 +146,29 @@ const mesesAno = <List<String>>[
 
 // [español, inglés, árabe]
 const _textos = <String, List<String>>{
+  'idioma.cambiado': ['Vale, te hablo en español.', "Sure, I'll speak English.", 'حسنًا، سأتحدث بالعربية.'],
+  'idioma.auto': ['Idioma automático', 'Automatic language', 'اللغة التلقائية'],
+  'idioma.autoSub': ['Contesta en el idioma en que le hables', 'Replies in the language you speak', 'تردّ باللغة التي تتحدث بها'],
+  'fondo.titulo': ['Avisos con la app cerrada', 'Alerts when the app is closed', 'تنبيهات والتطبيق مغلق'],
+  'fondo.sub': ['Alarma, agua, humo, puertas y pedidos', 'Alarm, water, smoke, doors and orders', 'الإنذار والماء والدخان والأبواب والطلبات'],
+  'priv.titulo': ['Privacidad', 'Privacy', 'الخصوصية'],
+  'priv.sub': ['Qué se guarda y cómo borrarlo', 'What is stored and how to delete it', 'ما يُحفظ وكيف تحذفه'],
+  'priv.resumen': ['Casi todo se queda en tu casa, en tu equipo Home Assistant. Auré no guarda grabaciones de voz ni tus contraseñas. Lo que la casa no sabe resolver sola se lo pregunta a la inteligencia artificial de Auré, en servidores de la Unión Europea. Puedes borrar tus datos cuando quieras desde Ajustes → Privacidad.', 'Almost everything stays in your home, on your Home Assistant unit. Auré does not keep voice recordings or your passwords. Whatever the home cannot handle on its own is sent to Auré\'s AI, on servers in the European Union. You can delete your data at any time in Settings → Privacy.', 'تبقى معظم البيانات في منزلك على جهاز Home Assistant. لا يحتفظ أوري بتسجيلات صوتية ولا بكلمات مرورك. ما لا يستطيع المنزل التعامل معه يُرسل إلى ذكاء أوري الاصطناعي على خوادم في الاتحاد الأوروبي. يمكنك حذف بياناتك في أي وقت من الإعدادات ← الخصوصية.'],
+  'priv.leer': ['Leer la política completa', 'Read the full policy', 'اقرأ السياسة كاملة'],
+  'priv.acepto': ['Entendido, acepto', 'Got it, I agree', 'فهمت، أوافق'],
+  'priv.politica': ['Política de privacidad', 'Privacy policy', 'سياسة الخصوصية'],
+  'priv.politicaSub': ['Qué datos, para qué, dónde y cuánto tiempo', 'What data, why, where and for how long', 'أي بيانات ولماذا وأين وإلى متى'],
+  'priv.borrar': ['Borrar', 'Delete', 'حذف'],
+  'priv.borrarIa': ['Borrar mis conversaciones', 'Delete my conversations', 'حذف محادثاتي'],
+  'priv.borrarIaSub': ['Se borra lo que has hablado con la inteligencia artificial', 'Deletes what you have said to the AI', 'يحذف ما قلته للذكاء الاصطناعي'],
+  'priv.pedido': ['Pedido. Se borrará en unos minutos.', 'Requested. It will be deleted in a few minutes.', 'تم الطلب. سيُحذف خلال دقائق.'],
+  'priv.borrarCasa': ['Borrar el historial de la casa', 'Delete the home history', 'حذف سجل المنزل'],
+  'priv.borrarCasaSub': ['Estados y registros guardados en Home Assistant. No borra tus aparatos ni tus ajustes.', 'States and logs stored in Home Assistant. Your devices and settings are kept.', 'الحالات والسجلات المحفوظة في Home Assistant. تبقى أجهزتك وإعداداتك.'],
+  'priv.borrarMovil': ['Borrar mis datos de este móvil', 'Delete my data on this phone', 'حذف بياناتي من هذا الهاتف'],
+  'priv.borrarMovilSub': ['Preferencias, historial y perfil de este móvil. La conexión con la casa se mantiene.', 'Preferences, history and profile on this phone. The connection to the home is kept.', 'التفضيلات والسجل والملف الشخصي على هذا الهاتف. يبقى الاتصال بالمنزل.'],
+  'priv.hecho': ['Borrado.', 'Deleted.', 'تم الحذف.'],
+  'priv.contacto': ['Para cualquier otra petición sobre tus datos (acceso, corrección, portabilidad), escribe al contacto de privacidad que aparece en la política.', 'For any other request about your data (access, correction, portability), write to the privacy contact shown in the policy.', 'لأي طلب آخر بشأن بياناتك (الاطلاع أو التصحيح أو النقل) راسل جهة الخصوصية المذكورة في السياسة.'],
+  'talk.sinInternet': ['Ahora mismo no tengo internet. Lo de casa lo sigo haciendo (luces, persianas, clima, escenas…), pero esto necesita conexión.', "I have no internet right now. I can still handle the home (lights, blinds, climate, scenes…), but this needs a connection.", 'لا يوجد اتصال بالإنترنت الآن. ما زلت أتحكم بالمنزل (الأضواء والستائر والتكييف والمشاهد…)، لكن هذا يحتاج إلى اتصال.'],
   // General
   'app.lema': ['Tu casa, en buenas manos.', 'Your home, in good hands.', 'منزلك في أيدٍ أمينة.'],
   'saludo.manana': ['Buenos días', 'Good morning', 'صباح الخير'],

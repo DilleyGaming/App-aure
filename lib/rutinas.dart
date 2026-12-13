@@ -123,6 +123,11 @@ RutinaDicha? entenderRutina(String frase) {
 /// Habla con Auré. Si la frase es una rutina, la crea en la casa; si no, se la pasa al asistente.
 Future<String> hablarConAure(HaHome home, String frase,
     {void Function()? alPensar, void Function(String frase)? alFrase}) async {
+  // «Habla en inglés», «speak Spanish»… y, con el idioma automático, contesta en el idioma
+  // en que le hablan.
+  final cambioIdioma = await I18n.i.cambioPorFrase(frase);
+  if (cambioIdioma != null) return cambioIdioma;
+  await I18n.i.seguirFrase(frase);
   // La casa sabe quién habla desde este móvil (para su perfil de Netflix, el saludo…).
   HaHome.nombreHablante = PerfilStore.i.nombre(home);
   HaHome.perfilNetflix = PerfilStore.i.perfilNetflix;

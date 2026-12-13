@@ -31,7 +31,9 @@ def manifiesto():
     if not os.path.exists(p):
         return
     s = leer(p)
-    permisos = ["INTERNET", "RECORD_AUDIO", "POST_NOTIFICATIONS", "USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES"]
+    permisos = ["INTERNET", "RECORD_AUDIO", "POST_NOTIFICATIONS", "USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES",
+                "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK",
+                "USE_FULL_SCREEN_INTENT"]
     nuevos = "".join(
         f'    <uses-permission android:name="android.permission.{x}"/>\n'
         for x in permisos
@@ -118,6 +120,21 @@ def manifiesto():
             '                <action android:name="es.antonborri.home_widget.action.LAUNCH"/>\n'
             '            </intent-filter>\n'
             '        </activity>',
+            1,
+        )
+    # Avisos con la app cerrada (flutter_background_service): servicio en primer plano de
+    # tipo «sincronización de datos», obligatorio desde Android 14.
+    if 'xmlns:tools=' not in s:
+        s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+    if "id.flutter.flutter_background_service.BackgroundService" not in s:
+        s = s.replace(
+            "</application>",
+            '    <service\n'
+            '            android:name="id.flutter.flutter_background_service.BackgroundService"\n'
+            '            android:foregroundServiceType="dataSync"\n'
+            '            android:exported="false"\n'
+            '            tools:replace="android:exported"/>\n'
+            '    </application>',
             1,
         )
     escribir(p, s)

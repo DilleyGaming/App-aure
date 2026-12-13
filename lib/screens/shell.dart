@@ -7,6 +7,8 @@ import '../ha/ha_home.dart';
 import '../atajos.dart';
 import '../casas.dart';
 import '../dispositivo.dart';
+import '../fondo_avisos.dart';
+import '../privacidad.dart';
 import '../i18n.dart';
 import '../permisos.dart';
 import '../perfil.dart';
@@ -302,7 +304,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _pestanaTablet = 0;
   final _paginasTablet = PageController();
 
@@ -322,6 +324,12 @@ class _ShellState extends State<Shell> {
     WidgetCasa.escuchar(_atajo);
     PermisosStore.i.conectar(widget.home);
     Alertas.conectar(widget.home);
+    // Avisos con la app cerrada: servicio ligero en segundo plano (se puede quitar en Ajustes).
+    WidgetsBinding.instance.addObserver(this);
+    FondoAvisos.iniciar().then((_) {
+      FondoAvisos.reconectar();
+      FondoAvisos.visible(true);
+    });
     // Cuando llaman al timbre: aviso con la cámara de la entrada en directo.
     VigilanteCasa.alLlamar = (timbre) {
       Reposo.i.despertar();
@@ -329,6 +337,8 @@ class _ShellState extends State<Shell> {
       if (c.mounted) abrirTimbre(c, widget.home, timbre);
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Privacidad: la primera vez se explica qué se guarda y se pide conformidad.
+      Privacidad.pedirSiFalta(context);
       ResumenManana.comprobar(context, widget.home);
       Future<void>.delayed(const Duration(seconds: 3), () {
         if (mounted) Actualizar.comprobar(context);
@@ -350,7 +360,15 @@ class _ShellState extends State<Shell> {
     VigilanteCasa.alLlamar = null;
     PermisosStore.i.desconectar();
     Alertas.desconectar();
+    WidgetsBinding.instance.removeObserver(this);
+    FondoAvisos.visible(false);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    // Con la app a la vista, los avisos los enseña ella; si no, el servicio en segundo plano.
+    FondoAvisos.visible(estado == AppLifecycleState.resumed);
   }
 
   /// Acceso directo desde el icono de la app o desde el widget de la pantalla de inicio.

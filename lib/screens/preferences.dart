@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ha/ha_home.dart';
 import '../actualizar.dart';
 import '../i18n.dart';
+import '../privacidad.dart';
 import '../pantalla.dart';
 import '../perfil.dart';
 import '../theme.dart';
@@ -351,8 +352,12 @@ class PreferencesScreen extends StatelessWidget {
                       ),
                     ),
 
-                    // Versión de la app
+                    // Idioma automático, avisos con la app cerrada y privacidad
                     const SizedBox(height: 32),
+                    AjustesExtra(home: home),
+
+                    // Versión de la app
+                    const SizedBox(height: 22),
                     const _Version(),
                   ],
                 ),

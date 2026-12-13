@@ -1,6 +1,7 @@
 // Traducciones extra: francés, ruso e hindi (mismo orden de claves que i18n.dart).
 // [francés, ruso, hindi]
 const textosMas = <String, List<String>>{
+  'idioma.cambiado': ["D'accord, je vous parle en français.", 'Хорошо, говорю по-русски.', 'ठीक है, मैं हिंदी में बात करूँगी।'],
   'app.lema': ['Votre maison, entre de bonnes mains.', 'Ваш дом в надёжных руках.', 'आपका घर, भरोसेमंद हाथों में।'],
   'saludo.manana': ['Bonjour', 'Доброе утро', 'सुप्रभात'],
   'saludo.tarde': ['Bon après-midi', 'Добрый день', 'नमस्कार'],

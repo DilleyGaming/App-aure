@@ -180,17 +180,21 @@ class Voz extends ChangeNotifier {
     await _almacen.write(key: 'voz_velocidad', value: v.toStringAsFixed(2));
   }
 
+  /// Sin internet: las voces «de Google con internet» no suenan; se usa la del propio móvil,
+  /// y el reconocimiento de voz se intenta hacer en el móvil.
+  bool sinInternet = false;
+
   /// Aplica voz, tono y velocidad antes de hablar.
   String? _vozPreparada;
 
   Future<void> _prepararVoz() async {
     // Solo se reconfigura si algo cambió: cada ajuste es una llamada al sistema y retrasa la respuesta.
-    final clave = '$_idiomaVoz|$vozElegida|$tono|$velocidad';
+    final clave = '$_idiomaVoz|$vozElegida|$tono|$velocidad|$sinInternet';
     if (clave == _vozPreparada) return;
     _vozPreparada = clave;
     await _habla.setLanguage(_idiomaVoz);
     final nombre = vozElegida;
-    if (nombre != null) {
+    if (nombre != null && !(sinInternet && nombre.contains('network'))) {
       final locale = await _almacen.read(key: 'voz_locale') ?? _idiomaVoz;
       // Solo si la voz es del idioma actual (si cambias de idioma, vuelve a la de por defecto).
       if (locale.toLowerCase().startsWith(_idiomaVoz.split('-').first.toLowerCase())) {
@@ -233,25 +237,35 @@ class Voz extends ChangeNotifier {
     await callar();
     escuchando = true;
     notifyListeners();
+    void resultado(dynamic r) {
+      if (r.finalResult == true) {
+        escuchando = false;
+        notifyListeners();
+        alTerminar(r.recognizedWords as String);
+      } else {
+        alOir(r.recognizedWords as String);
+      }
+    }
+
+    Future<void> oir(bool enElMovil) => _oido.listen(
+          localeId: _idiomaVoz.replaceAll('-', '_'),
+          listenFor: durante,
+          pauseFor: silencio,
+          listenOptions: SpeechListenOptions(onDevice: enElMovil, partialResults: true),
+          onResult: resultado,
+        );
     try {
-      await _oido.listen(
-        localeId: _idiomaVoz.replaceAll('-', '_'),
-        listenFor: durante,
-        pauseFor: silencio,
-        onResult: (r) {
-          if (r.finalResult) {
-            escuchando = false;
-            notifyListeners();
-            alTerminar(r.recognizedWords);
-          } else {
-            alOir(r.recognizedWords);
-          }
-        },
-      );
+      await oir(sinInternet);
     } catch (_) {
-      escuchando = false;
-      notifyListeners();
-      return false;
+      // Sin internet y sin el idioma descargado en el móvil: se intenta de la forma normal.
+      try {
+        if (!sinInternet) rethrow;
+        await oir(false);
+      } catch (_) {
+        escuchando = false;
+        notifyListeners();
+        return false;
+      }
     }
     return true;
   }

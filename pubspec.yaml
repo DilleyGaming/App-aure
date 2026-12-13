@@ -25,6 +25,7 @@ dependencies:
   mobile_scanner: any
   audioplayers: any
   ota_update: any
+  flutter_background_service: any
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +37,7 @@ flutter:
   assets:
     - assets/logo/
     - assets/sonidos/
+    - assets/legal/
   fonts:
     - family: BodoniModa
       fonts:

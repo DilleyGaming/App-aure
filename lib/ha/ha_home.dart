@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import '../costumbres.dart';
 import '../i18n.dart';
 import '../uso.dart';
+import '../voz.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
 class HaEntity {
@@ -1711,6 +1712,19 @@ class HaHome extends ChangeNotifier {
   /// Habla con el asistente de la casa, manteniendo el hilo de la conversación.
   /// [alPensar] se llama si la respuesta va a tardar (va a la IA y no llega enseguida),
   /// para que la app diga "un momento" mientras tanto.
+  /// Sin internet (o sin IA): hasta cuándo no se vuelve a intentar con la IA.
+  DateTime? _sinIaHasta;
+
+  /// ¿Hay salida a internet? Comprobación rápida (1,5 s como mucho).
+  static Future<bool> hayInternet() async {
+    try {
+      final r = await InternetAddress.lookup('one.one.one.one').timeout(const Duration(milliseconds: 1500));
+      return r.isNotEmpty && r.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String> talk(String texto, {void Function()? alPensar, void Function(String frase)? alFrase}) async {
     ultimoAprendible = null;
     ultimaFueAccion = false;
@@ -1745,6 +1759,13 @@ class HaHome extends ChangeNotifier {
       }
     }
     ultimaFueAccion = false;
+    // Sin internet: lo de la casa ya se ha intentado arriba (funciona sin internet); la IA no.
+    final caida = _sinIaHasta;
+    if (caida != null && DateTime.now().isBefore(caida)) {
+      if (!await hayInternet()) return prefijo + t('talk.sinInternet');
+      _sinIaHasta = null;
+      Voz.i.sinInternet = false;
+    }
     // "Aprende que cuando diga X, haz Y": se guarda como atajo instantáneo (solo el propietario).
     final aprende = RegExp(r'^(?:oye\s+)?(?:aur[eé]\s*,?\s*)?(?:apr[eé]ndete|aprende)\s+que\s+cuando\s+(?:te\s+)?diga\s+(.+?)\s*,?\s+(?:haz|hagas|es|significa|quiero decir|tienes que)\s+(.+)$', caseSensitive: false)
         .firstMatch(texto.trim().replaceAll(RegExp(r'[¿?¡!.]'), ''));
@@ -1777,6 +1798,13 @@ class HaHome extends ChangeNotifier {
       data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: queda);
     }
     aviso?.cancel();
+    final errorIa = data != null && data['response']?['response_type'] == 'error';
+    if ((data == null || errorIa) && !enDirecto && !await hayInternet()) {
+      // Se ha ido internet: durante 2 minutos no se espera a la IA (respuesta al momento).
+      _sinIaHasta = DateTime.now().add(const Duration(minutes: 2));
+      Voz.i.sinInternet = true;
+      return prefijo + t('talk.sinInternet');
+    }
     if (data == null && !enDirecto && reloj.elapsed >= limite - const Duration(seconds: 5)) {
       return t('talk.lento');
     }
