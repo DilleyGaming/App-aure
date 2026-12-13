@@ -8,6 +8,7 @@ import 'package:local_auth/local_auth.dart';
 import 'alertas.dart';
 import 'ha/ha_home.dart';
 import 'i18n.dart';
+import 'migraciones.dart';
 
 /// Una petición de Auré (o de Haspeer) que necesita la aprobación del propietario.
 class Permiso {
@@ -187,6 +188,8 @@ class PermisosStore extends ChangeNotifier {
     if (!await home.existeAutomatizacion('aure_pedidos_en_casa')) {
       await home.guardarAutomatizacion('aure_pedidos_en_casa', _automatizacionPedidos);
     }
+    // Arreglos en las automatizaciones de la casa que trae esta versión.
+    await migrarCasa(home);
   }
 
   // ---------- Límites y gasto ----------

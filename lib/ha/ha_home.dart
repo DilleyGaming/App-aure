@@ -856,6 +856,19 @@ class HaHome extends ChangeNotifier {
 
   // ---------- Automatizaciones creadas por Auré dentro de Home Assistant ----------
 
+  /// Configuración de una automatización de la casa, o null si no existe.
+  Future<Map<String, dynamic>?> leerAutomatizacion(String id) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl/api/config/automation/config/$id'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return null;
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> existeAutomatizacion(String id) async {
     try {
       final res = await http
