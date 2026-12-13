@@ -60,6 +60,8 @@ jobs:
           name: Aure-Android
           path: build/app/outputs/flutter-apk/app-release.apk
       - name: Guardar el apk en la rama "apk"
+        # Solo la rama principal publica actualizaciones; las demás ramas solo compilan (para probar).
+        if: github.ref == 'refs/heads/app-aure'
         shell: bash
         run: |
           mkdir -p /tmp/apk && cp build/app/outputs/flutter-apk/app-release.apk /tmp/apk/Aure.apk
