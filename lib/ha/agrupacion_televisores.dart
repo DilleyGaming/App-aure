@@ -40,7 +40,7 @@ class GrupoTele {
 
 List<GrupoTele> agruparTelevisores(
   Iterable<EndpointTele> todos, {
-  String? anclaSinAreaId,
+  String? relacionSinAreaId,
 }) {
   final endpoints = todos.where(_esTelevision).toList(growable: false);
   if (endpoints.isEmpty) return const [];
@@ -96,7 +96,7 @@ List<GrupoTele> agruparTelevisores(
     porArea.putIfAbsent(endpoints[i].areaId, () => []).add(i);
   }
   for (final entrada in porArea.entries) {
-    if (entrada.key == null && anclaSinAreaId == null) continue;
+    if (entrada.key == null && relacionSinAreaId == null) continue;
     final indices = entrada.value;
     final anclas = <int>{
       for (final i in indices)
@@ -104,10 +104,6 @@ List<GrupoTele> agruparTelevisores(
     };
     if (anclas.length != 1) continue;
     final ancla = anclas.single;
-    if (entrada.key == null &&
-        !indices.any((i) => endpoints[i].entityId == anclaSinAreaId && raiz(i) == ancla)) {
-      continue;
-    }
     final fisicosGenericos = <int>{
       for (final i in indices)
         if (!_esEndpointAuxiliar(endpoints[i]) && !_esAnclaFisica(endpoints[i]) && raiz(i) != ancla) raiz(i),
@@ -118,6 +114,22 @@ List<GrupoTele> agruparTelevisores(
     if (fisicosGenericos.length > 1 ||
         fisicosGenericos.any((r) => !_esNombreGenericoTele(endpoints[indices.firstWhere((i) => raiz(i) == r)].nombre))) {
       continue;
+    }
+    if (entrada.key == null) {
+      final relacionado = indices.where((i) => endpoints[i].entityId == relacionSinAreaId).toList();
+      if (relacionado.length != 1) continue;
+      final raizRelacionada = raiz(relacionado.single);
+      // El mando puede compartir dispositivo con la integración del fabricante
+      // o con el endpoint Android TV genérico. Ambas son relaciones explícitas.
+      if (raizRelacionada != ancla && !fisicosGenericos.contains(raizRelacionada)) continue;
+
+      final auxiliaresPorTipo = <String, Set<int>>{};
+      for (final i in indices.where((i) => _esEndpointAuxiliar(endpoints[i]))) {
+        auxiliaresPorTipo.putIfAbsent(_tipoAuxiliar(endpoints[i]), () => <int>{}).add(raiz(i));
+      }
+      // Dos Cast o dos reproductores universales diferentes podrían pertenecer
+      // a televisores distintos todavía sin organizar.
+      if (auxiliaresPorTipo.values.any((raices) => raices.length > 1)) continue;
     }
     for (final i in indices) {
       if (raiz(i) != ancla) unir(ancla, i);
@@ -175,6 +187,17 @@ bool _esEndpointAuxiliar(EndpointTele e) {
       nombre.contains('music on tv');
 }
 
+String _tipoAuxiliar(EndpointTele e) {
+  final plataforma = _normalizar(e.plataforma ?? '');
+  final nombre = _normalizar(e.nombre);
+  if (plataforma == 'cast' ||
+      plataforma == 'chromecast' ||
+      RegExp(r'(^| )(cast|chromecast)( |$)').hasMatch(nombre)) {
+    return 'cast';
+  }
+  return 'reproductor';
+}
+
 bool _esNombreGenericoTele(String nombre) {
   final base = _nombreBase(nombre);
   return const {'tv', 'tele', 'televisor', 'television', 'smart tv', 'android tv', 'google tv'}.contains(base);
@@ -196,24 +219,29 @@ bool _esAnclaFisica(EndpointTele e) {
 bool _pareceNombreMarcaModeloTele(String nombre) {
   final partes = _normalizar(nombre).split(' ').where((p) => p.isNotEmpty).toList();
   if (partes.length < 2) return false;
-  const marcasTele = {
-    'sony',
-    'samsung',
-    'lg',
-    'philips',
-    'panasonic',
-    'tcl',
-    'hisense',
-    'sharp',
-    'toshiba',
-    'xiaomi',
-    'grundig',
-    'blaupunkt',
-    'vizio',
-  };
-  if (!marcasTele.contains(partes.first)) return false;
-  return partes.skip(1).any((p) =>
-      p.length >= 5 && RegExp(r'[a-z]').hasMatch(p) && RegExp(r'[0-9]').hasMatch(p));
+  final marca = partes.first;
+  final modelos = partes.skip(1).where((p) =>
+      p.length >= 4 && RegExp(r'[a-z]').hasMatch(p) && RegExp(r'[0-9]').hasMatch(p));
+  for (final modelo in modelos) {
+    if (marca == 'sony' && RegExp(r'^(kd|kdl|xr)').hasMatch(modelo)) return true;
+    if (marca == 'samsung' && RegExp(r'^(qe|qn|ue|un|ua)').hasMatch(modelo)) return true;
+    if (marca == 'lg' && (RegExp(r'^\d').hasMatch(modelo) || modelo.startsWith('oled'))) return true;
+    if (const {
+      'philips',
+      'panasonic',
+      'tcl',
+      'hisense',
+      'sharp',
+      'toshiba',
+      'xiaomi',
+      'grundig',
+      'blaupunkt',
+      'vizio',
+    }.contains(marca) && RegExp(r'^\d').hasMatch(modelo)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 EndpointTele _principal(List<EndpointTele> grupo) {

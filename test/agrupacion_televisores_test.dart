@@ -125,7 +125,7 @@ void main() {
           endpoint('media_player.television', 'Televisión', dispositivo: 'android', area: null),
           endpoint('media_player.television_2', 'Televisión', dispositivo: 'cast', area: null, plataforma: 'cast', estado: 'playing'),
         ],
-        anclaSinAreaId: 'media_player.sony_kd_43xh8596',
+        relacionSinAreaId: 'media_player.television',
       );
 
       expect(grupos, hasLength(1));
@@ -140,7 +140,7 @@ void main() {
           endpoint('media_player.samsung_qe55s95', 'SAMSUNG QE55S95', dispositivo: 'samsung', area: null, plataforma: null, fabricante: null, modelo: null),
           endpoint('media_player.television', 'Televisión', dispositivo: 'android', area: null),
         ],
-        anclaSinAreaId: 'media_player.sony_kd_43xh8596',
+        relacionSinAreaId: 'media_player.sony_kd_43xh8596',
       );
 
       expect(grupos, hasLength(3));
@@ -153,7 +153,7 @@ void main() {
           endpoint('media_player.television_1', 'Televisión', dispositivo: 'tv-1', area: null),
           endpoint('media_player.television_2', 'Televisión', dispositivo: 'tv-2', area: null),
         ],
-        anclaSinAreaId: 'media_player.sony_kd_43xh8596',
+        relacionSinAreaId: 'media_player.sony_kd_43xh8596',
       );
 
       expect(grupos, hasLength(3));
@@ -162,6 +162,8 @@ void main() {
     test('no confunde un altavoz alfanumérico con una televisión', () {
       final grupos = agruparTelevisores([
         endpoint('media_player.jbl_bar500', 'JBL BAR500', area: null, clase: null),
+        endpoint('media_player.sony_ht_a5000', 'SONY HT-A5000', area: null, clase: null),
+        endpoint('media_player.samsung_hw_q990d', 'SAMSUNG HW-Q990D', area: null, clase: null),
       ]);
 
       expect(grupos, isEmpty);

@@ -575,7 +575,7 @@ class HaHome extends ChangeNotifier {
       // Para «Otros dispositivos» exigimos que el único mando de la casa se
       // pueda relacionar con una TV física concreta. Sin esa asociación no
       // agrupamos por intuición ni mezclamos posibles televisores distintos.
-      anclaSinAreaId: anclaSinArea?.id,
+      relacionSinAreaId: anclaSinArea?.id,
     );
     final idsAgrupados = <String>{
       for (final grupo in gruposTele)
