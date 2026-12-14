@@ -130,10 +130,11 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
                 editarDirecciones(context, home);
               },
             ),
-            opcion(Icons.add_link, t('conecta.titulo'), t('conecta.sub'), () {
-              Navigator.pop(hoja);
-              abrirAureConecta(context, home);
-            }),
+            if (home.esAdmin)
+              opcion(Icons.add_link, t('conecta.titulo'), t('conecta.sub'), () {
+                Navigator.pop(hoja);
+                abrirAureConecta(context, home);
+              }),
           ],
           if (home.esAdmin && !d.esPared)
             opcion(Icons.room_service_outlined, t('serv.titulo'), t('serv.sub'), () {

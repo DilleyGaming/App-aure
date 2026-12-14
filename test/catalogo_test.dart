@@ -15,10 +15,13 @@ void main() {
       expect(resultados.first.id, 'spotify');
     });
 
-    test('encuentra por intención y alias', () {
+    test('encuentra por intención y alias en distintos alfabetos', () {
       expect(buscarConectores('robot aspirador').first.id, 'roborock');
       expect(buscarConectores('peliculas').first.id, 'netflix');
       expect(buscarConectores('código matter').first.id, 'matter');
+      expect(buscarConectores('موسيقى').first.id, 'spotify');
+      expect(buscarConectores('музыка').first.id, 'spotify');
+      expect(buscarConectores('कैलेंडर').first.id, 'google-calendar');
     });
 
     test('combina búsqueda y categoría', () {

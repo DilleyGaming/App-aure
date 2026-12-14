@@ -13,6 +13,7 @@ import '../widgets/hoja.dart';
 import 'servicios.dart';
 
 Future<void> abrirAureConecta(BuildContext context, HaHome home) {
+  if (!home.esAdmin) return Future<void>.value();
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AureConectaScreen(home: home)));
 }
 
@@ -29,20 +30,48 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   final _buscar = TextEditingController();
   final _solicitudes = SolicitudesConectaStore();
   CategoriaConecta? _categoria;
+  bool _sincronizando = false;
+  bool _serviciosPedidos = false;
+  DateTime? _ultimoIntento;
 
   @override
   void initState() {
     super.initState();
-    PermisosStore.i.pedirServicios();
     _buscar.addListener(_actualizarBusqueda);
+    widget.home.addListener(_casaCambio);
+    _casaCambio();
   }
 
   @override
   void dispose() {
+    widget.home.removeListener(_casaCambio);
     _buscar
       ..removeListener(_actualizarBusqueda)
       ..dispose();
     super.dispose();
+  }
+
+  void _casaCambio() {
+    if (!widget.home.esAdmin || widget.home.status != HaStatus.connected) return;
+    if (!_serviciosPedidos && widget.home.usuarioNombre != null) {
+      _serviciosPedidos = true;
+      PermisosStore.i.pedirServicios();
+    }
+    final ahora = DateTime.now();
+    if (_ultimoIntento == null || ahora.difference(_ultimoIntento!) > const Duration(seconds: 30)) {
+      _ultimoIntento = ahora;
+      unawaited(_sincronizarPendientes());
+    }
+  }
+
+  Future<void> _sincronizarPendientes() async {
+    if (_sincronizando || !widget.home.esAdmin || widget.home.status != HaStatus.connected) return;
+    _sincronizando = true;
+    try {
+      await _solicitudes.sincronizar(widget.home);
+    } finally {
+      _sincronizando = false;
+    }
   }
 
   void _actualizarBusqueda() => setState(() {});
@@ -62,18 +91,23 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   }
 
   bool _estaConectado(ConectorAure conector) {
-    if (conector.id == 'home-assistant') return widget.home.status == HaStatus.connected;
+    if (widget.home.status != HaStatus.connected) return false;
+    if (conector.id == 'home-assistant') return true;
     return _estadoServicio(conector) == 'conectado';
   }
 
-  bool _loOfreceLaCasa(ConectorAure conector) => _estadoServicio(conector) != null;
+  bool _loOfreceLaCasa(ConectorAure conector) =>
+      widget.home.status == HaStatus.connected && _estadoServicio(conector) != null;
 
   String _estadoVisible(ConectorAure conector) {
+    if (conector.id == 'home-assistant' && widget.home.status != HaStatus.connected) {
+      return t('conecta.estado.sinConexion');
+    }
     if (_estaConectado(conector)) return t('conecta.estado.conectado');
     if (_loOfreceLaCasa(conector)) return t('conecta.estado.disponible');
     return switch (conector.etapa) {
       EtapaConector.disponible => t('conecta.estado.disponible'),
-      EtapaConector.beta => t('conecta.estado.beta'),
+      EtapaConector.beta => t('conecta.estado.proximamente'),
       EtapaConector.proximamente => t('conecta.estado.proximamente'),
     };
   }
@@ -257,7 +291,9 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         child: Row(
           children: [
             _filtro(null, t('conecta.todos'), Icons.auto_awesome_outlined),
-            for (final categoria in CategoriaConecta.values)
+            for (final categoria in CategoriaConecta.values.where(
+              (categoria) => catalogoAure.any((conector) => conector.categoria == categoria),
+            ))
               _filtro(categoria, t('conecta.cat.${categoria.name}'), _iconoCategoria(categoria)),
           ],
         ),
@@ -308,7 +344,6 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: AureColors.dorado),
         ],
       ),
     );
@@ -563,12 +598,14 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                   const SizedBox(height: 20),
                   TextField(
                     controller: nombre,
+                    maxLength: 100,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: _decoracionCampo(t('conecta.nombreServicio')),
                   ),
                   const SizedBox(height: 13),
                   TextField(
                     controller: uso,
+                    maxLength: 1200,
                     minLines: 3,
                     maxLines: 5,
                     textCapitalization: TextCapitalization.sentences,
@@ -576,7 +613,10 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 10),
-                    Text(error!, style: sans(13, color: const Color(0xFFE8A87C))),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(error!, style: sans(13, color: const Color(0xFFE8A87C))),
+                    ),
                   ],
                   const SizedBox(height: 14),
                   Text(t('conecta.datos'), style: sans(12, color: AureColors.gris).copyWith(height: 1.4)),
@@ -597,21 +637,18 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                             });
                             try {
                               final solicitud = await _solicitudes.guardar(nombre: servicio, uso: uso.text);
-                              if (widget.home.status == HaStatus.connected) {
-                                widget.home.lanzarEvento('aure_solicitud_integracion', {
-                                  'id': solicitud.id,
-                                  'servicio': solicitud.nombre,
-                                  'uso': solicitud.uso,
-                                  'persona': widget.home.usuarioNombre ?? '',
-                                  'creada': solicitud.creada.toUtc().toIso8601String(),
-                                  'version': 1,
-                                });
-                                await _solicitudes.marcarEnviada(solicitud.id);
+                              var entregada = false;
+                              if (widget.home.esAdmin && widget.home.status == HaStatus.connected) {
+                                await _solicitudes.sincronizar(widget.home);
+                                final actuales = await _solicitudes.leer();
+                                entregada = actuales.any((item) => item.id == solicitud.id && item.enviada);
                               }
                               if (!context.mounted) return;
                               Navigator.pop(hoja);
                               Tacto.confirmar();
-                              _mensaje(t('conecta.solicitudGuardada'));
+                              _mensaje(t(entregada
+                                  ? 'conecta.solicitudEnviada'
+                                  : 'conecta.solicitudPendiente'));
                             } catch (_) {
                               if (context.mounted) {
                                 setModalState(() {

@@ -314,7 +314,8 @@ class _TarjetaConexion extends StatelessWidget {
                     style: sans(14, color: AureColors.gris),
                   ),
                   const SizedBox(height: 8),
-                  Text(t('serv.conectarSeguro', {'s': c.servicio}), style: sans(12, color: AureColors.grisOscuro)),
+                  Text(t('serv.conectarSeguro', {'s': c.servicio, 'd': c.dominio}),
+                      style: sans(12, color: AureColors.grisOscuro)),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -342,8 +343,9 @@ class _TarjetaConexion extends StatelessWidget {
                           label: t('serv.conectar'),
                           onTap: () {
                             Tacto.confirmar();
-                            // La página oficial del servicio, dentro de la app.
-                            launchUrl(Uri.parse(c.url), mode: LaunchMode.inAppBrowserView);
+                            // El navegador del sistema muestra el dominio y aísla las credenciales de Auré.
+                            final uri = c.uriSegura;
+                            if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
                           },
                           child: Container(
                             height: 50,

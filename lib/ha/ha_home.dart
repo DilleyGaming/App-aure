@@ -820,6 +820,25 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'fire_event', 'event_type': tipo, 'event_data': datos});
   }
 
+  /// Igual que [lanzarEvento], pero espera la confirmación del servidor.
+  /// Devuelve false si no hay conexión, faltan permisos o vence el plazo.
+  Future<bool> lanzarEventoConfirmado(
+    String tipo,
+    Map<String, dynamic> datos, {
+    Duration espera = const Duration(seconds: 8),
+  }) async {
+    if (!esAdmin || status != HaStatus.connected) return false;
+    try {
+      final resultado = await _pedir(
+        {'type': 'fire_event', 'event_type': tipo, 'event_data': datos},
+        espera: espera,
+      );
+      return resultado != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Configuración de un script de la casa, o null si no existe.
   Future<Map<String, dynamic>?> leerScript(String id) async {
     try {

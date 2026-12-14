@@ -83,7 +83,7 @@ const catalogoAure = <ConectorAure>[
     categoria: CategoriaConecta.musica,
     metodos: [MetodoConecta.oauth],
     etapa: EtapaConector.beta,
-    aliases: ['musica', 'música', 'canciones', 'spotify connect'],
+    aliases: ['musica', 'música', 'music', 'musique', 'музыка', 'موسيقى', 'संगीत', 'canciones', 'spotify connect'],
     capacidadesClaves: ['conecta.cap.musica', 'conecta.cap.cuenta'],
     servicio: 'Spotify',
   ),
@@ -144,7 +144,7 @@ const catalogoAure = <ConectorAure>[
     categoria: CategoriaConecta.entretenimiento,
     metodos: [MetodoConecta.homeAssistant, MetodoConecta.redLocal],
     etapa: EtapaConector.proximamente,
-    aliases: ['series', 'peliculas', 'películas', 'television', 'televisión'],
+    aliases: ['series', 'peliculas', 'películas', 'movies', 'films', 'фильмы', 'أفلام', 'फ़िल्में', 'television', 'televisión'],
     capacidadesClaves: ['conecta.cap.tele'],
   ),
   ConectorAure(
@@ -154,7 +154,7 @@ const catalogoAure = <ConectorAure>[
     categoria: CategoriaConecta.hogar,
     metodos: [MetodoConecta.homeAssistant, MetodoConecta.oauth],
     etapa: EtapaConector.proximamente,
-    aliases: ['robot aspirador', 'aspiradora', 'xiaomi vacuum', 'roomba'],
+    aliases: ['robot aspirador', 'aspiradora', 'vacuum', 'aspirateur', 'пылесос', 'مكنسة', 'वैक्यूम', 'xiaomi vacuum', 'roomba'],
     capacidadesClaves: ['conecta.cap.limpieza'],
   ),
   ConectorAure(
@@ -175,7 +175,7 @@ const catalogoAure = <ConectorAure>[
     categoria: CategoriaConecta.compras,
     metodos: [MetodoConecta.oauth],
     etapa: EtapaConector.proximamente,
-    aliases: ['comida', 'delivery', 'restaurante'],
+    aliases: ['comida', 'food', 'repas', 'еда', 'طعام', 'खाना', 'delivery', 'restaurante'],
     capacidadesClaves: ['conecta.cap.pedidos', 'conecta.cap.cuenta'],
     servicio: 'Glovo',
   ),
@@ -186,7 +186,7 @@ const catalogoAure = <ConectorAure>[
     categoria: CategoriaConecta.productividad,
     metodos: [MetodoConecta.oauth],
     etapa: EtapaConector.proximamente,
-    aliases: ['calendar', 'calendario', 'agenda google'],
+    aliases: ['calendar', 'calendario', 'calendrier', 'календарь', 'تقويم', 'कैलेंडर', 'agenda google'],
     capacidadesClaves: ['conecta.cap.agenda', 'conecta.cap.cuenta'],
   ),
   ConectorAure(
@@ -212,7 +212,11 @@ String normalizarBusqueda(String texto) {
     'ñ': 'n', 'ç': 'c',
   };
   cambios.forEach((origen, destino) => valor = valor.replaceAll(origen, destino));
-  return valor.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim().replaceAll(RegExp(r'\s+'), ' ');
+  // Conserva alfabetos no latinos. Solo unifica separadores y puntuación.
+  return valor
+      .replaceAll(RegExp(r'[\s\-_/.,;:()\[\]{}!?¿¡"“”«»]+', unicode: true), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+', unicode: true), ' ');
 }
 
 List<ConectorAure> buscarConectores(

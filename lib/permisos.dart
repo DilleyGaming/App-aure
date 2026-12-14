@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'alertas.dart';
+import 'conecta/solicitudes.dart';
 import 'ha/ha_home.dart';
 import 'i18n.dart';
 import 'migraciones.dart';
@@ -149,21 +150,40 @@ class PermisosStore extends ChangeNotifier {
   List<Decision> historial = [];
   Set<String> siempre = {};
   Timer? _limpieza;
+  DateTime? _ultimaSincronizacionConecta;
 
   Future<void> conectar(HaHome home) async {
     _home = home;
     home.escucharEventos(_alEvento);
+    home.addListener(_alCambiarCasa);
     await _cargar();
     _limpieza = Timer.periodic(const Duration(seconds: 15), (_) => _quitarCaducados());
     // El propietario instala en Home Assistant los scripts que piden el permiso.
     unawaited(_instalarCuandoSeaAdmin(home));
+    _alCambiarCasa();
   }
 
   void desconectar() {
     _home?.dejarDeEscucharEventos(_alEvento);
+    _home?.removeListener(_alCambiarCasa);
     _home = null;
     _limpieza?.cancel();
+    _ultimaSincronizacionConecta = null;
     pendientes.clear();
+    conexiones.clear();
+    servicios = null;
+    pedidos.clear();
+    notifyListeners();
+  }
+
+  void _alCambiarCasa() {
+    final home = _home;
+    if (home == null || !home.esAdmin || home.status != HaStatus.connected) return;
+    final ahora = DateTime.now();
+    final ultima = _ultimaSincronizacionConecta;
+    if (ultima != null && ahora.difference(ultima) < const Duration(seconds: 30)) return;
+    _ultimaSincronizacionConecta = ahora;
+    unawaited(SolicitudesConectaStore().sincronizar(home));
   }
 
   Future<void> _instalarCuandoSeaAdmin(HaHome home) async {
@@ -255,7 +275,7 @@ class PermisosStore extends ChangeNotifier {
     if (tipo == 'aure_conectar_servicio') {
       if (!paraMi) return;
       final c = Conexion.desde(datos);
-      if (c.url.isEmpty || c.expira.isBefore(DateTime.now())) return;
+      if (c.uriSegura == null || c.expira.isBefore(DateTime.now())) return;
       conexiones.removeWhere((x) => x.id == c.id || x.servicio == c.servicio);
       conexiones.add(c);
       notifyListeners();
@@ -399,6 +419,15 @@ class Conexion {
   final String url;
   final String motivo;
   final DateTime expira;
+
+  /// Solo se aceptan destinos HTTPS sin credenciales embebidas.
+  Uri? get uriSegura {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+    return uri;
+  }
+
+  String get dominio => uriSegura?.host ?? '';
 
   factory Conexion.desde(Map<String, dynamic> d) => Conexion(
         id: (d['id'] ?? '').toString(),

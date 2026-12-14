@@ -42,24 +42,34 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> {
   bool _pulsado = false;
 
+  void _activar() {
+    final onTap = widget.onTap;
+    if (onTap == null) return;
+    Tacto.toque();
+    onTap();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: widget.onTap != null,
       label: widget.label,
-      child: MouseRegion(
-        cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: FocusableActionDetector(
+        enabled: widget.onTap != null,
+        mouseCursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            _activar();
+            return null;
+          }),
+        },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pulsado = true),
-          onTapUp: (_) => setState(() => _pulsado = false),
-          onTapCancel: () => setState(() => _pulsado = false),
-          onTap: widget.onTap == null
-              ? null
-              : () {
-                  Tacto.toque();
-                  widget.onTap!();
-                },
+          onTapDown: widget.onTap == null ? null : (_) => setState(() => _pulsado = true),
+          onTapUp: widget.onTap == null ? null : (_) => setState(() => _pulsado = false),
+          onTapCancel: widget.onTap == null ? null : () => setState(() => _pulsado = false),
+          onTap: widget.onTap == null ? null : _activar,
           child: AnimatedScale(
             scale: _pulsado ? 0.97 : 1,
             duration: const Duration(milliseconds: 120),
