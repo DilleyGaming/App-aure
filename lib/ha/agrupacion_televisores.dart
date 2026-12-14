@@ -220,6 +220,24 @@ bool _pareceNombreMarcaModeloTele(String nombre) {
   final partes = _normalizar(nombre).split(' ').where((p) => p.isNotEmpty).toList();
   if (partes.length < 2) return false;
   final marca = partes.first;
+  if (marca == 'sony' && partes.length >= 3) {
+    final familia = partes[1];
+    final modeloSeparado = partes[2];
+    if (const {'kd', 'kdl', 'xr'}.contains(familia) &&
+        RegExp(r'[a-z]').hasMatch(modeloSeparado) &&
+        RegExp(r'[0-9]').hasMatch(modeloSeparado)) {
+      return true;
+    }
+  }
+  if (marca == 'samsung' && partes.length >= 3) {
+    final familia = partes[1];
+    final modeloSeparado = partes[2];
+    if (const {'qe', 'qn', 'ue', 'un', 'ua'}.contains(familia) &&
+        RegExp(r'[a-z]').hasMatch(modeloSeparado) &&
+        RegExp(r'[0-9]').hasMatch(modeloSeparado)) {
+      return true;
+    }
+  }
   final modelos = partes.skip(1).where((p) =>
       p.length >= 4 && RegExp(r'[a-z]').hasMatch(p) && RegExp(r'[0-9]').hasMatch(p));
   for (final modelo in modelos) {
