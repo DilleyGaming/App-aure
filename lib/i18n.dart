@@ -869,6 +869,7 @@ const _textos = <String, List<String>>{
   'conecta.item.comida': ['Pide comida con confirmación antes de pagar.', 'Order food with confirmation before payment.', 'اطلب الطعام مع التأكيد قبل الدفع.'],
   'conecta.item.calendario': ['Consulta tu agenda y prepara tus días.', 'Check your calendar and prepare your days.', 'راجع جدولك واستعد لأيامك.'],
   'conecta.item.coche': ['Consulta y controla funciones compatibles de tu vehículo.', 'Check and control compatible vehicle features.', 'تحقق من وظائف سيارتك المتوافقة وتحكم بها.'],
+  'conecta.item.servicio': ['Un servicio disponible para tu casa, anunciado de forma segura por tu Auré Hub.', 'A service available to your home, securely announced by your Auré Hub.', 'خدمة متاحة لمنزلك ويعلن عنها مركز أوري بأمان.'],
   'conecta.cap.dispositivos': ['Ver y controlar dispositivos compatibles', 'View and control compatible devices', 'عرض الأجهزة المتوافقة والتحكم بها'],
   'conecta.cap.local': ['Seguir funcionando dentro de casa con privacidad', 'Keep working privately within your home', 'الاستمرار في العمل بخصوصية داخل منزلك'],
   'conecta.cap.musica': ['Reproducir, pausar y elegir música', 'Play, pause and choose music', 'تشغيل الموسيقى وإيقافها واختيارها'],

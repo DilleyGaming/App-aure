@@ -502,6 +502,7 @@ const textosMas = <String, List<String>>{
   'conecta.item.comida': ['Commandez à manger avec confirmation avant paiement.', 'Закажите еду с подтверждением перед оплатой.', 'भुगतान से पहले पुष्टि के साथ खाना मँगाएँ।'],
   'conecta.item.calendario': ['Consultez votre agenda et préparez vos journées.', 'Просматривайте календарь и планируйте день.', 'कैलेंडर देखें और दिन की तैयारी करें।'],
   'conecta.item.coche': ['Consultez et contrôlez les fonctions compatibles du véhicule.', 'Проверяйте и управляйте совместимыми функциями автомобиля.', 'वाहन की संगत सुविधाएँ देखें और नियंत्रित करें।'],
+  'conecta.item.servicio': ['Un service disponible chez vous, annoncé en toute sécurité par votre Auré Hub.', 'Сервис, доступный вашему дому и безопасно объявленный Auré Hub.', 'आपके घर के लिए उपलब्ध सेवा, जिसे Auré Hub सुरक्षित रूप से उपलब्ध कराता है।'],
   'conecta.cap.dispositivos': ['Voir et contrôler les appareils compatibles', 'Просмотр и управление совместимыми устройствами', 'संगत डिवाइस देखें और नियंत्रित करें'],
   'conecta.cap.local': ['Fonctionner en privé à l’intérieur de la maison', 'Приватная работа внутри дома', 'घर के भीतर निजी रूप से काम करना'],
   'conecta.cap.musica': ['Lire, mettre en pause et choisir la musique', 'Включать, ставить на паузу и выбирать музыку', 'संगीत चलाएँ, रोकें और चुनें'],

@@ -84,6 +84,30 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
     return resultado;
   }
 
+  List<ConectorAure> get _catalogoVisible {
+    final resultado = <ConectorAure>[...catalogoAure];
+    final conocidos = <String>{
+      for (final conector in catalogoAure) normalizarBusqueda(conector.servicio ?? conector.nombre),
+    };
+    for (final nombre in (PermisosStore.i.servicios ?? const <String, String>{}).keys) {
+      final normalizado = normalizarBusqueda(nombre);
+      if (normalizado.isEmpty || conocidos.contains(normalizado)) continue;
+      resultado.add(ConectorAure(
+        id: 'servicio-${normalizado.replaceAll(' ', '-')}',
+        nombre: nombre,
+        descripcionClave: 'conecta.item.servicio',
+        categoria: CategoriaConecta.otros,
+        metodos: const [MetodoConecta.oauth],
+        etapa: EtapaConector.disponible,
+        aliases: [nombre],
+        capacidadesClaves: const ['conecta.cap.cuenta'],
+        servicio: nombre,
+      ));
+      conocidos.add(normalizado);
+    }
+    return resultado;
+  }
+
   String? _estadoServicio(ConectorAure conector) {
     final servicio = conector.servicio;
     if (servicio == null) return null;
@@ -143,7 +167,8 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   @override
   Widget build(BuildContext context) {
     final consulta = _buscar.text;
-    final resultados = buscarConectores(consulta, categoria: _categoria);
+    final catalogo = _catalogoVisible;
+    final resultados = buscarConectores(consulta, catalogo: catalogo, categoria: _categoria);
     return Scaffold(
       backgroundColor: AureColors.negro,
       appBar: AppBar(
@@ -292,7 +317,7 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
           children: [
             _filtro(null, t('conecta.todos'), Icons.auto_awesome_outlined),
             for (final categoria in CategoriaConecta.values.where(
-              (categoria) => catalogoAure.any((conector) => conector.categoria == categoria),
+              (categoria) => _catalogoVisible.any((conector) => conector.categoria == categoria),
             ))
               _filtro(categoria, t('conecta.cat.${categoria.name}'), _iconoCategoria(categoria)),
           ],
