@@ -11,6 +11,7 @@ import '../costumbres.dart';
 import '../i18n.dart';
 import '../uso.dart';
 import '../voz.dart';
+import 'agrupacion_televisores.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
 class HaEntity {
@@ -110,6 +111,9 @@ class HaHome extends ChangeNotifier {
   final Map<String, String> _areaDirecta = {};
   final Map<String, String> _areaDispositivo = {};
   final Map<String, String> _dispositivoDe = {};
+  final Map<String, String> _plataformaDe = {};
+  final Map<String, String> _fabricanteDispositivo = {};
+  final Map<String, String> _modeloDispositivo = {};
 
   WebSocket? _ws;
   int _siguienteId = 0;
@@ -465,19 +469,29 @@ class HaHome extends ChangeNotifier {
     });
     _enviar({'type': 'config/device_registry/list'}, (r) {
       _areaDispositivo.clear();
+      _fabricanteDispositivo.clear();
+      _modeloDispositivo.clear();
       for (final d in r as List) {
+        final id = d['id'] as String;
         final area = d['area_id'];
-        if (area != null) _areaDispositivo[d['id'] as String] = area as String;
+        if (area != null) _areaDispositivo[id] = area as String;
+        final fabricante = d['manufacturer']?.toString();
+        final modelo = d['model']?.toString();
+        if (fabricante != null && fabricante.isNotEmpty) _fabricanteDispositivo[id] = fabricante;
+        if (modelo != null && modelo.isNotEmpty) _modeloDispositivo[id] = modelo;
       }
       _avisar();
     });
     _enviar({'type': 'config/entity_registry/list'}, (r) {
       _areaDirecta.clear();
       _dispositivoDe.clear();
+      _plataformaDe.clear();
       for (final e in r as List) {
         final id = e['entity_id'] as String;
         if (e['area_id'] != null) _areaDirecta[id] = e['area_id'] as String;
         if (e['device_id'] != null) _dispositivoDe[id] = e['device_id'] as String;
+        final plataforma = e['platform']?.toString();
+        if (plataforma != null && plataforma.isNotEmpty) _plataformaDe[id] = plataforma;
       }
       _avisar();
     });
@@ -525,12 +539,53 @@ class HaHome extends ChangeNotifier {
   }
 
   List<HaEntity> get devices {
-    final lista = entities.values
+    final controlablesVisibles = entities.values
         .where((e) => controlables.contains(e.domain) && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
+    final media = controlablesVisibles.where((e) => e.domain == 'media_player').toList();
+    final gruposTele = agruparTelevisores(media.map((e) {
+      final dispositivo = _dispositivoDe[e.id];
+      return EndpointTele(
+        entityId: e.id,
+        nombre: e.name,
+        dispositivoId: dispositivo,
+        areaId: areaOf(e.id),
+        plataforma: _plataformaDe[e.id],
+        claseDispositivo: e.attributes['device_class']?.toString(),
+        fabricante: dispositivo == null ? null : _fabricanteDispositivo[dispositivo],
+        modelo: dispositivo == null ? null : _modeloDispositivo[dispositivo],
+        estado: e.state,
+      );
+    }));
+    final idsAgrupados = <String>{
+      for (final grupo in gruposTele)
+        for (final endpoint in grupo.endpoints) endpoint.entityId,
+    };
+    final lista = [
+      for (final e in controlablesVisibles)
+        if (!idsAgrupados.contains(e.id)) e,
+      for (final grupo in gruposTele) _entidadTeleAgrupada(grupo),
+    ];
     lista.sort((a, b) => a.name.compareTo(b.name));
     return lista;
+  }
+
+  HaEntity _entidadTeleAgrupada(GrupoTele grupo) {
+    final principal = entities[grupo.principal.entityId]!;
+    final idEstable = grupo.endpoints.map((e) => e.entityId).toList()..sort();
+    return HaEntity(
+      idEstable.first,
+      principal.state,
+      {
+        ...principal.attributes,
+        'friendly_name': grupo.nombre,
+        'device_class': 'tv',
+        'aure_tv_agrupada': true,
+        'aure_objetivo_media': principal.id,
+        'aure_endpoints_media': grupo.endpoints.map((e) => e.entityId).toList(growable: false),
+      },
+    );
   }
 
   List<HaEntity> inArea(String? areaId) => devices.where((e) => areaOf(e.id) == areaId).toList();

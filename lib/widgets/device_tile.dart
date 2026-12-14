@@ -310,6 +310,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
 
   // ---------- Música ----------
   Widget _musica(HaEntity e) {
+    final objetivo = e.attributes['aure_objetivo_media']?.toString() ?? e.id;
     final titulo = e.attributes['media_title']?.toString();
     final artista = e.attributes['media_artist']?.toString();
     final sonando = e.state == 'playing';
@@ -344,7 +345,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
             label: sonando ? t('musica.pausar') : t('musica.reproducir'),
             onTap: () {
               Tacto.encender();
-              _home.service('media_player', 'media_play_pause', {'entity_id': e.id});
+              _home.service('media_player', 'media_play_pause', {'entity_id': objetivo});
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
@@ -366,7 +367,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
                   onChanged: (v) => setState(() => _volumen = v),
                   onChangeEnd: (v) async {
                     await _home.service('media_player', 'volume_set', {
-                      'entity_id': e.id,
+                      'entity_id': objetivo,
                       'volume_level': double.parse(v.toStringAsFixed(2)),
                     });
                     if (mounted) setState(() => _volumen = null);

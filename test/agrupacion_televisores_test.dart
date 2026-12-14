@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_application_1/ha/agrupacion_televisores.dart';
+
+EndpointTele endpoint(
+  String id,
+  String nombre, {
+  String? dispositivo,
+  String? area = 'salon',
+  String? plataforma,
+  String? clase = 'tv',
+  String? fabricante,
+  String? modelo,
+  String estado = 'idle',
+}) =>
+    EndpointTele(
+      entityId: id,
+      nombre: nombre,
+      dispositivoId: dispositivo,
+      areaId: area,
+      plataforma: plataforma,
+      claseDispositivo: clase,
+      fabricante: fabricante,
+      modelo: modelo,
+      estado: estado,
+    );
+
+void main() {
+  group('agruparTelevisores', () {
+    test('une los endpoints Sony, Android TV, Cast y música de una sola tele', () {
+      final grupos = agruparTelevisores([
+        endpoint(
+          'media_player.sony_kd_43xh8596',
+          'SONY KD-43XH8596',
+          dispositivo: 'sony',
+          plataforma: 'braviatv',
+          fabricante: 'Sony',
+          modelo: 'KD-43XH8596',
+        ),
+        endpoint(
+          'media_player.television',
+          'Televisión',
+          dispositivo: 'android',
+          plataforma: 'androidtv',
+        ),
+        endpoint(
+          'media_player.television_cast',
+          'Televisión (Cast)',
+          dispositivo: 'cast',
+          plataforma: 'cast',
+          estado: 'playing',
+        ),
+        endpoint(
+          'media_player.musica_en_la_tele',
+          'Música en la tele',
+          dispositivo: 'musica',
+          plataforma: 'universal',
+          clase: null,
+        ),
+      ]);
+
+      expect(grupos, hasLength(1));
+      expect(grupos.single.endpoints, hasLength(4));
+      expect(grupos.single.nombre, 'Televisión');
+      expect(grupos.single.principal.entityId, 'media_player.television_cast');
+    });
+
+    test('no mezcla dos televisores físicos diferentes en la misma habitación', () {
+      final grupos = agruparTelevisores([
+        endpoint(
+          'media_player.sony_a',
+          'Sony salón',
+          dispositivo: 'sony-a',
+          plataforma: 'braviatv',
+          fabricante: 'Sony',
+          modelo: 'KD-43XH8596',
+        ),
+        endpoint(
+          'media_player.samsung_b',
+          'Samsung pared',
+          dispositivo: 'samsung-b',
+          plataforma: 'samsungtv',
+          fabricante: 'Samsung',
+          modelo: 'QE55S95',
+        ),
+      ]);
+
+      expect(grupos, hasLength(2));
+      expect(grupos.map((g) => g.endpoints.single.entityId),
+          containsAll(['media_player.sony_a', 'media_player.samsung_b']));
+    });
+
+    test('une entidades que Home Assistant asocia al mismo dispositivo', () {
+      final grupos = agruparTelevisores([
+        endpoint('media_player.tv', 'Televisión', dispositivo: 'fisica-1'),
+        endpoint('media_player.tv_cast', 'Televisión (Cast)', dispositivo: 'fisica-1', plataforma: 'cast'),
+      ]);
+
+      expect(grupos, hasLength(1));
+      expect(grupos.single.endpoints, hasLength(2));
+    });
+
+    test('mantiene separados reproductores que no son televisores', () {
+      final grupos = agruparTelevisores([
+        endpoint('media_player.sonos_cocina', 'Sonos cocina', dispositivo: 'sonos', area: 'cocina', clase: 'speaker'),
+        endpoint('media_player.sonos_salon', 'Sonos salón', dispositivo: 'sonos-2', clase: 'speaker'),
+      ]);
+
+      expect(grupos, isEmpty);
+    });
+
+    test('no une televisores sin habitación solo porque tengan el mismo nombre', () {
+      final grupos = agruparTelevisores([
+        endpoint('media_player.tv_1', 'Televisión', dispositivo: 'tv-1', area: null),
+        endpoint('media_player.tv_2', 'Televisión', dispositivo: 'tv-2', area: null),
+      ]);
+
+      expect(grupos, hasLength(2));
+    });
+  });
+}
