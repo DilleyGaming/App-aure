@@ -278,7 +278,7 @@ class EstanciaPanel extends StatelessWidget {
     return ListenableBuilder(
       listenable: home,
       builder: (context, _) {
-        final aparatos = home.inArea(area);
+        final aparatos = home.inAreaVisible(area);
         return ListView(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 40),
           children: [

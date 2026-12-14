@@ -539,10 +539,18 @@ class HaHome extends ChangeNotifier {
   }
 
   List<HaEntity> get devices {
-    final controlablesVisibles = entities.values
+    final lista = entities.values
         .where((e) => controlables.contains(e.domain) && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
+    lista.sort((a, b) => a.name.compareTo(b.name));
+    return lista;
+  }
+
+  /// Aparatos preparados para mostrarse: conserva el inventario real para
+  /// escenas/automatizaciones y solo agrupa los endpoints de TV en la interfaz.
+  List<HaEntity> get devicesVisibles {
+    final controlablesVisibles = devices;
     final media = controlablesVisibles.where((e) => e.domain == 'media_player').toList();
     final gruposTele = agruparTelevisores(media.map((e) {
       final dispositivo = _dispositivoDe[e.id];
@@ -589,6 +597,9 @@ class HaHome extends ChangeNotifier {
   }
 
   List<HaEntity> inArea(String? areaId) => devices.where((e) => areaOf(e.id) == areaId).toList();
+
+  List<HaEntity> inAreaVisible(String? areaId) =>
+      devicesVisibles.where((e) => areaOf(e.id) == areaId).toList();
 
   /// Puntos de voz de una estancia (satélites de voz de Home Assistant).
   List<HaEntity> satelitesEn(String? areaId) => entities.values
@@ -725,6 +736,30 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data});
   }
 
+  /// Mando asociado a una tarjeta concreta de televisión. Evita que, en casas
+  /// con varias teles, el botón de una tarjeta abra el mando de otra.
+  HaEntity? mandoParaTele(HaEntity tele) {
+    final nombreTele = '${tele.name} ${tele.id}'.toLowerCase();
+    final pareceTele = tele.attributes['aure_tv_agrupada'] == true ||
+        tele.attributes['device_class'] == 'tv' ||
+        RegExp(r'(^|[._ ])(tv|tele|televisor|televisión|television|bravia)([._ ]|$)').hasMatch(nombreTele);
+    if (!pareceTele) return null;
+    final miembros = (tele.attributes['aure_endpoints_media'] as List?)?.map((e) => e.toString()).toSet() ?? {tele.id};
+    final dispositivos = miembros.map((id) => _dispositivoDe[id]).whereType<String>().toSet();
+    final remotos = entities.values
+        .where((e) => e.domain == 'remote' && e.state != 'unavailable')
+        .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
+        .toList();
+    final mismoDispositivo = remotos.where((e) => dispositivos.contains(_dispositivoDe[e.id])).toList();
+    if (mismoDispositivo.length == 1) return mismoDispositivo.single;
+    final area = areaOf(tele.id);
+    if (area != null) {
+      final mismaArea = remotos.where((e) => areaOf(e.id) == area).toList();
+      if (mismaArea.length == 1) return mismaArea.single;
+    }
+    return remotos.length == 1 ? remotos.single : null;
+  }
+
   /// El mando de la tele (Android TV / Google TV), si la casa tiene uno.
   HaEntity? get mandoTele {
     HaEntity? mejor;
@@ -738,22 +773,44 @@ class HaHome extends ChangeNotifier {
 
   /// La tele que va con ese mando (la misma, vista como reproductor).
   HaEntity? teleDelMando(HaEntity mando) {
+    final candidatos = entities.values
+        .where((e) => e.domain == 'media_player' && e.state != 'unavailable')
+        .where((e) => !e.name.toLowerCase().contains('(cast)'))
+        .toList();
+    final dispositivo = _dispositivoDe[mando.id];
+    if (dispositivo != null) {
+      final mismoDispositivo = candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
+      if (mismoDispositivo.length == 1) return mismoDispositivo.single;
+    }
     final base = mando.id.split('.').last;
-    final candidatos = entities.values.where((e) => e.domain == 'media_player' && e.state != 'unavailable').toList();
-    for (final e in candidatos) {
-      if (e.id.split('.').last.startsWith(base) && !e.name.contains('(Cast)') && e.id != 'media_player.$base') return e;
+    final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
+    if (mismoNombre.length == 1) return mismoNombre.single;
+    final area = areaOf(mando.id);
+    if (area != null) {
+      final mismaArea = candidatos.where((e) => areaOf(e.id) == area).toList();
+      if (mismaArea.length == 1) return mismaArea.single;
     }
-    for (final e in candidatos) {
-      if (e.id.split('.').last.startsWith(base) && !e.name.contains('(Cast)')) return e;
-    }
-    return candidatos.where((e) => !e.name.contains('(Cast)')).firstOrNull;
+    return null;
   }
 
   /// Lo que está sonando o viéndose en esa tele por Cast (título, portada), si lo hay.
   HaEntity? castDelMando(HaEntity mando) {
+    final candidatos = entities.values
+        .where((e) => e.domain == 'media_player' && e.state != 'unavailable')
+        .where((e) => _plataformaDe[e.id] == 'cast' || e.name.toLowerCase().contains('(cast)'))
+        .toList();
+    final dispositivo = _dispositivoDe[mando.id];
+    if (dispositivo != null) {
+      final mismoDispositivo = candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
+      if (mismoDispositivo.length == 1) return mismoDispositivo.single;
+    }
     final base = mando.id.split('.').last;
-    for (final e in entities.values) {
-      if (e.domain == 'media_player' && e.id.split('.').last.startsWith(base) && e.name.contains('(Cast)')) return e;
+    final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
+    if (mismoNombre.length == 1) return mismoNombre.single;
+    final area = areaOf(mando.id);
+    if (area != null) {
+      final mismaArea = candidatos.where((e) => areaOf(e.id) == area).toList();
+      if (mismaArea.length == 1) return mismaArea.single;
     }
     return null;
   }

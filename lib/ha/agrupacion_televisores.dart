@@ -77,11 +77,10 @@ List<GrupoTele> agruparTelevisores(Iterable<EndpointTele> todos) {
       final nombreA = _nombreBase(a.nombre);
       final nombreB = _nombreBase(b.nombre);
       final mismoNombre = nombreA.isNotEmpty && nombreA == nombreB;
-      final modeloA = _normalizar(a.modelo ?? '');
-      final modeloB = _normalizar(b.modelo ?? '');
-      final mismoModelo = modeloA.length >= 4 && modeloA == modeloB;
-
-      if (mismoNombre || mismoModelo) unir(i, j);
+      // Un nombre compartido solo relaciona un endpoint físico con uno auxiliar
+      // (por ejemplo «Salón» y «Salón (Cast)»). Dos dispositivos físicos nunca
+      // se unen por llamarse igual ni por ser del mismo modelo.
+      if (mismoNombre && _esEndpointAuxiliar(a) != _esEndpointAuxiliar(b)) unir(i, j);
     }
   }
 
@@ -102,6 +101,17 @@ List<GrupoTele> agruparTelevisores(Iterable<EndpointTele> todos) {
     };
     if (anclas.length != 1) continue;
     final ancla = anclas.single;
+    final fisicosGenericos = <int>{
+      for (final i in indices)
+        if (!_esEndpointAuxiliar(endpoints[i]) && !_esAnclaFisica(endpoints[i]) && raiz(i) != ancla) raiz(i),
+    };
+    // Admitimos como máximo el endpoint físico genérico de esa misma TV
+    // (habitualmente Android TV llamado simplemente «Televisión»). Si hay más,
+    // la estancia es ambigua y no se fusiona nada automáticamente.
+    if (fisicosGenericos.length > 1 ||
+        fisicosGenericos.any((r) => !_esNombreGenericoTele(endpoints[indices.firstWhere((i) => raiz(i) == r)].nombre))) {
+      continue;
+    }
     for (final i in indices) {
       if (raiz(i) != ancla) unir(ancla, i);
     }
@@ -144,6 +154,22 @@ bool _esTelevision(EndpointTele e) {
 
   final texto = _normalizar('${e.nombre} ${e.entityId}');
   return RegExp(r'(^| )(tv|tele|televisor|television|bravia)( |$)').hasMatch(texto);
+}
+
+bool _esEndpointAuxiliar(EndpointTele e) {
+  final plataforma = _normalizar(e.plataforma ?? '');
+  if (const {'cast', 'chromecast', 'universal', 'spotify', 'dlna digital media renderer'}.contains(plataforma)) {
+    return true;
+  }
+  final nombre = _normalizar(e.nombre);
+  return RegExp(r'(^| )(cast|chromecast)( |$)').hasMatch(nombre) ||
+      nombre.contains('musica en la tele') ||
+      nombre.contains('music on tv');
+}
+
+bool _esNombreGenericoTele(String nombre) {
+  final base = _nombreBase(nombre);
+  return const {'tv', 'tele', 'televisor', 'television', 'smart tv', 'android tv', 'google tv'}.contains(base);
 }
 
 bool _esAnclaFisica(EndpointTele e) {

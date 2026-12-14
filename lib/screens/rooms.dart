@@ -24,9 +24,9 @@ class Habitacion {
 
 List<Habitacion> habitacionesDe(HaHome home) {
   final lista = <Habitacion>[
-    for (final a in home.areas) Habitacion(a.id, a.name, home.inArea(a.id)),
+    for (final a in home.areas) Habitacion(a.id, a.name, home.inAreaVisible(a.id)),
   ].where((h) => h.aparatos.isNotEmpty).toList();
-  final otros = home.inArea(null);
+  final otros = home.inAreaVisible(null);
   if (otros.isNotEmpty) lista.add(Habitacion(null, t('hab.otros'), otros));
   return lista;
 }
@@ -64,7 +64,7 @@ class RoomPage extends StatelessWidget {
           child: ListenableBuilder(
             listenable: home,
             builder: (context, _) {
-              final aparatos = home.inArea(h.areaId);
+              final aparatos = home.inAreaVisible(h.areaId);
               final luces = aparatos.where((e) => e.domain == 'light' && e.isOn).map((e) => e.id).toList();
               final encendida = luces.isNotEmpty;
               return Center(

@@ -311,6 +311,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
   // ---------- Música ----------
   Widget _musica(HaEntity e) {
     final objetivo = e.attributes['aure_objetivo_media']?.toString() ?? e.id;
+    final mando = _home.mandoParaTele(e);
     final titulo = e.attributes['media_title']?.toString();
     final artista = e.attributes['media_artist']?.toString();
     final sonando = e.state == 'playing';
@@ -325,12 +326,12 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
           AureIcono.musica,
           detalle,
           derecha: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (_esTele(e)) ...[
+            if (mando != null) ...[
               Pressable(
                 label: t('mando.titulo'),
                 onTap: () {
                   Tacto.toque();
-                  abrirMandoTele(context, _home);
+                  abrirMandoTele(context, _home, mando: mando);
                 },
                 child: Container(
                   width: 44,
@@ -381,13 +382,6 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
     );
   }
 
-  /// Es la tele que tiene mando (para enseñar el botón del mando).
-  bool _esTele(HaEntity e) {
-    final mando = _home.mandoTele;
-    if (mando == null) return false;
-    final base = mando.id.split('.').last;
-    return e.id.split('.').last.startsWith(base) || e.attributes['device_class'] == 'tv';
-  }
 
   Widget _boton(IconData icono, String texto, VoidCallback onTap) {
     return Expanded(

@@ -13,11 +13,11 @@ import '../widgets/common.dart';
 
 /// Mando de la tele: negro y dorado, con lo justo. Cada pulsación sale al momento por la
 /// conexión abierta con la casa (sin esperar respuesta) y vibra un poco.
-Future<void> abrirMandoTele(BuildContext context, HaHome home) {
+Future<void> abrirMandoTele(BuildContext context, HaHome home, {HaEntity? mando}) {
   return Navigator.of(context).push(PageRouteBuilder<void>(
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 240),
-    pageBuilder: (_, __, ___) => MandoTele(home: home),
+    pageBuilder: (_, __, ___) => MandoTele(home: home, mandoId: mando?.id),
     transitionsBuilder: (_, a, __, child) => FadeTransition(
       opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
       child: SlideTransition(
@@ -62,9 +62,10 @@ String nombreAppTele(String? paquete) {
 }
 
 class MandoTele extends StatefulWidget {
-  const MandoTele({super.key, required this.home});
+  const MandoTele({super.key, required this.home, this.mandoId});
 
   final HaHome home;
+  final String? mandoId;
 
   @override
   State<MandoTele> createState() => _MandoTeleState();
@@ -74,6 +75,7 @@ class _MandoTeleState extends State<MandoTele> {
   Timer? _repetir;
 
   HaHome get _home => widget.home;
+  HaEntity? get _mando => (widget.mandoId == null ? null : _home.entities[widget.mandoId]) ?? _home.mandoTele;
 
   @override
   void dispose() {
@@ -82,7 +84,7 @@ class _MandoTeleState extends State<MandoTele> {
   }
 
   void _tecla(String comando, {bool fuerte = false}) {
-    final mando = _home.mandoTele;
+    final mando = _mando;
     if (mando == null) return;
     fuerte ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick();
     _home.ya('remote', 'send_command', {'entity_id': mando.id, 'command': comando});
@@ -106,7 +108,7 @@ class _MandoTeleState extends State<MandoTele> {
   }
 
   Future<void> _abrirApp(String nombre, String enlace) async {
-    final mando = _home.mandoTele;
+    final mando = _mando;
     if (mando == null) return;
     HapticFeedback.mediumImpact();
     // Netflix con tu perfil: lo hace la casa (sabe quién eres y entra en tu perfil).
@@ -228,7 +230,7 @@ class _MandoTeleState extends State<MandoTele> {
           child: ListenableBuilder(
             listenable: _home,
             builder: (context, _) {
-              final mando = _home.mandoTele;
+              final mando = _mando;
               if (mando == null) {
                 return Center(child: Text(t('mando.sinTele'), style: sans(16, color: AureColors.gris)));
               }

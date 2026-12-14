@@ -116,5 +116,23 @@ void main() {
 
       expect(grupos, hasLength(2));
     });
+
+    test('no une dos televisores físicos con el mismo nombre en una estancia', () {
+      final grupos = agruparTelevisores([
+        endpoint('media_player.tv_1', 'Televisión', dispositivo: 'tv-1'),
+        endpoint('media_player.tv_2', 'Televisión', dispositivo: 'tv-2'),
+      ]);
+
+      expect(grupos, hasLength(2));
+    });
+
+    test('no une dos unidades físicas del mismo modelo', () {
+      final grupos = agruparTelevisores([
+        endpoint('media_player.sony_1', 'Sony izquierda', dispositivo: 'tv-1', plataforma: 'braviatv', fabricante: 'Sony', modelo: 'KD-43XH8596'),
+        endpoint('media_player.sony_2', 'Sony derecha', dispositivo: 'tv-2', plataforma: 'braviatv', fabricante: 'Sony', modelo: 'KD-43XH8596'),
+      ]);
+
+      expect(grupos, hasLength(2));
+    });
   });
 }
