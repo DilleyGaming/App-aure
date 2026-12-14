@@ -40,7 +40,7 @@ class GrupoTele {
 
 List<GrupoTele> agruparTelevisores(
   Iterable<EndpointTele> todos, {
-  bool agruparSinArea = false,
+  String? anclaSinAreaId,
 }) {
   final endpoints = todos.where(_esTelevision).toList(growable: false);
   if (endpoints.isEmpty) return const [];
@@ -96,7 +96,7 @@ List<GrupoTele> agruparTelevisores(
     porArea.putIfAbsent(endpoints[i].areaId, () => []).add(i);
   }
   for (final entrada in porArea.entries) {
-    if (entrada.key == null && !agruparSinArea) continue;
+    if (entrada.key == null && anclaSinAreaId == null) continue;
     final indices = entrada.value;
     final anclas = <int>{
       for (final i in indices)
@@ -104,15 +104,18 @@ List<GrupoTele> agruparTelevisores(
     };
     if (anclas.length != 1) continue;
     final ancla = anclas.single;
+    if (entrada.key == null &&
+        !indices.any((i) => endpoints[i].entityId == anclaSinAreaId && raiz(i) == ancla)) {
+      continue;
+    }
     final fisicosGenericos = <int>{
       for (final i in indices)
         if (!_esEndpointAuxiliar(endpoints[i]) && !_esAnclaFisica(endpoints[i]) && raiz(i) != ancla) raiz(i),
     };
-    // En una estancia con área admitimos como máximo un endpoint físico
-    // genérico. En «Otros dispositivos» solo llegamos aquí cuando la app ha
-    // confirmado un único mando; en ese caso pueden existir varios endpoints
-    // genéricos de Android TV/Cast para la misma televisión.
-    if ((entrada.key != null && fisicosGenericos.length > 1) ||
+    // Admitimos como máximo un endpoint físico genérico de Android TV. Cast y
+    // los reproductores universales se consideran auxiliares. Si hay dos
+    // físicos genéricos, la instalación es ambigua y no se fusiona.
+    if (fisicosGenericos.length > 1 ||
         fisicosGenericos.any((r) => !_esNombreGenericoTele(endpoints[indices.firstWhere((i) => raiz(i) == r)].nombre))) {
       continue;
     }
@@ -158,7 +161,7 @@ bool _esTelevision(EndpointTele e) {
 
   final texto = _normalizar('${e.nombre} ${e.entityId}');
   return RegExp(r'(^| )(tv|tele|televisor|television|bravia)( |$)').hasMatch(texto) ||
-      _pareceNombreConModelo(e.nombre);
+      _pareceNombreMarcaModeloTele(e.nombre);
 }
 
 bool _esEndpointAuxiliar(EndpointTele e) {
@@ -183,16 +186,32 @@ bool _esAnclaFisica(EndpointTele e) {
   if (modelo.length >= 4 && fabricante.isNotEmpty) return true;
   final plataforma = _normalizar(e.plataforma ?? '');
   return const {'braviatv', 'samsungtv', 'webostv', 'lg webos'}.contains(plataforma) ||
-      _pareceNombreConModelo(e.nombre);
+      _pareceNombreMarcaModeloTele(e.nombre);
 }
 
 /// Reconoce nombres de hardware como «SONY KD-43XH8596» o «Samsung QE55S95»
 /// incluso si la cuenta de Home Assistant no puede leer fabricante/modelo del
 /// registro. Exige una marca separada y un token alfanumérico de modelo para no
 /// convertir nombres genéricos («Televisión 2») en anclas físicas.
-bool _pareceNombreConModelo(String nombre) {
+bool _pareceNombreMarcaModeloTele(String nombre) {
   final partes = _normalizar(nombre).split(' ').where((p) => p.isNotEmpty).toList();
   if (partes.length < 2) return false;
+  const marcasTele = {
+    'sony',
+    'samsung',
+    'lg',
+    'philips',
+    'panasonic',
+    'tcl',
+    'hisense',
+    'sharp',
+    'toshiba',
+    'xiaomi',
+    'grundig',
+    'blaupunkt',
+    'vizio',
+  };
+  if (!marcasTele.contains(partes.first)) return false;
   return partes.skip(1).any((p) =>
       p.length >= 5 && RegExp(r'[a-z]').hasMatch(p) && RegExp(r'[0-9]').hasMatch(p));
 }

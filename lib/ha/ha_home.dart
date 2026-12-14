@@ -555,7 +555,8 @@ class HaHome extends ChangeNotifier {
     final remotosActivos = entities.values
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
-        .length;
+        .toList();
+    final anclaSinArea = remotosActivos.length == 1 ? teleDelMando(remotosActivos.single) : null;
     final gruposTele = agruparTelevisores(
       media.map((e) {
         final dispositivo = _dispositivoDe[e.id];
@@ -571,10 +572,10 @@ class HaHome extends ChangeNotifier {
           estado: e.state,
         );
       }),
-      // Si la casa solo expone un mando y una única TV con modelo reconocible,
-      // sus endpoints genéricos sin habitación pertenecen a esa misma TV. Con
-      // varios mandos se mantienen separados para no mezclar televisores.
-      agruparSinArea: remotosActivos == 1,
+      // Para «Otros dispositivos» exigimos que el único mando de la casa se
+      // pueda relacionar con una TV física concreta. Sin esa asociación no
+      // agrupamos por intuición ni mezclamos posibles televisores distintos.
+      anclaSinAreaId: anclaSinArea?.id,
     );
     final idsAgrupados = <String>{
       for (final grupo in gruposTele)
