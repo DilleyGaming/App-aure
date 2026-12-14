@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../ha/ha_home.dart';
 import '../i18n.dart';
+import 'aure_conecta.dart';
 import 'mando_tele.dart';
-import 'servicios.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
@@ -131,7 +131,7 @@ class AccesosCasa extends StatelessWidget {
           const SizedBox(width: 10),
         ],
         if (home.esAdmin) ...[
-          acceso(Icons.room_service_outlined, t('serv.titulo'), () => abrirServicios(context, home)),
+          acceso(Icons.add_link, t('conecta.tituloCorto'), () => abrirAureConecta(context, home)),
           const SizedBox(width: 10),
         ],
         if (hayMusica) ...[

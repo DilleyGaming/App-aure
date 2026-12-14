@@ -44,12 +44,10 @@ jobs:
       - name: Preparar el proyecto (permisos, nombre, huella, icono, widget)
         run: python3 tool/preparar.py
       - run: flutter pub get
+      - name: Ejecutar pruebas
+        run: flutter test
       - name: Revisar el código
-        shell: bash
-        run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib > analisis.txt 2>&1 || true
-          grep -E "^ *error" analisis.txt | head -80 > errores.txt || true
-          if [ -s errores.txt ]; then echo "::error title=Errores de Dart::$(sed ':a;N;$!ba;s/\n/%0A/g' errores.txt)"; fi
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
       - name: Compilar el apk
         shell: bash
         run: |
