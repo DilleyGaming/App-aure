@@ -552,20 +552,30 @@ class HaHome extends ChangeNotifier {
   List<HaEntity> get devicesVisibles {
     final controlablesVisibles = devices;
     final media = controlablesVisibles.where((e) => e.domain == 'media_player').toList();
-    final gruposTele = agruparTelevisores(media.map((e) {
-      final dispositivo = _dispositivoDe[e.id];
-      return EndpointTele(
-        entityId: e.id,
-        nombre: e.name,
-        dispositivoId: dispositivo,
-        areaId: areaOf(e.id),
-        plataforma: _plataformaDe[e.id],
-        claseDispositivo: e.attributes['device_class']?.toString(),
-        fabricante: dispositivo == null ? null : _fabricanteDispositivo[dispositivo],
-        modelo: dispositivo == null ? null : _modeloDispositivo[dispositivo],
-        estado: e.state,
-      );
-    }));
+    final remotosActivos = entities.values
+        .where((e) => e.domain == 'remote' && e.state != 'unavailable')
+        .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
+        .length;
+    final gruposTele = agruparTelevisores(
+      media.map((e) {
+        final dispositivo = _dispositivoDe[e.id];
+        return EndpointTele(
+          entityId: e.id,
+          nombre: e.name,
+          dispositivoId: dispositivo,
+          areaId: areaOf(e.id),
+          plataforma: _plataformaDe[e.id],
+          claseDispositivo: e.attributes['device_class']?.toString(),
+          fabricante: dispositivo == null ? null : _fabricanteDispositivo[dispositivo],
+          modelo: dispositivo == null ? null : _modeloDispositivo[dispositivo],
+          estado: e.state,
+        );
+      }),
+      // Si la casa solo expone un mando y una única TV con modelo reconocible,
+      // sus endpoints genéricos sin habitación pertenecen a esa misma TV. Con
+      // varios mandos se mantienen separados para no mezclar televisores.
+      agruparSinArea: remotosActivos == 1,
+    );
     final idsAgrupados = <String>{
       for (final grupo in gruposTele)
         for (final endpoint in grupo.endpoints) endpoint.entityId,

@@ -117,6 +117,35 @@ void main() {
       expect(grupos, hasLength(2));
     });
 
+    test('une la tele identificable y sus endpoints cuando todos están en Otros dispositivos', () {
+      final grupos = agruparTelevisores(
+        [
+          endpoint('media_player.musica_en_la_tele', 'Música en la tele', dispositivo: 'musica', area: null, plataforma: 'universal', clase: null, estado: 'playing'),
+          endpoint('media_player.sony_kd_43xh8596', 'SONY KD-43XH8596', dispositivo: 'sony', area: null, plataforma: null, fabricante: null, modelo: null),
+          endpoint('media_player.television', 'Televisión', dispositivo: 'android', area: null),
+          endpoint('media_player.television_2', 'Televisión', dispositivo: 'cast', area: null, estado: 'playing'),
+        ],
+        agruparSinArea: true,
+      );
+
+      expect(grupos, hasLength(1));
+      expect(grupos.single.endpoints, hasLength(4));
+      expect(grupos.single.nombre, 'Televisión');
+    });
+
+    test('no une dos modelos identificables aunque estén en Otros dispositivos', () {
+      final grupos = agruparTelevisores(
+        [
+          endpoint('media_player.sony_kd_43xh8596', 'SONY KD-43XH8596', dispositivo: 'sony', area: null, plataforma: null, fabricante: null, modelo: null),
+          endpoint('media_player.samsung_qe55s95', 'SAMSUNG QE55S95', dispositivo: 'samsung', area: null, plataforma: null, fabricante: null, modelo: null),
+          endpoint('media_player.television', 'Televisión', dispositivo: 'android', area: null),
+        ],
+        agruparSinArea: true,
+      );
+
+      expect(grupos, hasLength(3));
+    });
+
     test('no une dos televisores físicos con el mismo nombre en una estancia', () {
       final grupos = agruparTelevisores([
         endpoint('media_player.tv_1', 'Televisión', dispositivo: 'tv-1'),
