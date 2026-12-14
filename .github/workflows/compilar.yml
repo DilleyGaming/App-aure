@@ -72,7 +72,9 @@ jobs:
   windows:
     name: Windows (.exe)
     needs: android
-    runs-on: windows-latest
+    # local_auth_windows actual aún usa experimental/coroutine; VS 2022 es el runner compatible
+    # hasta actualizar ese plugin sin romper la app publicada.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
       - uses: nuget/setup-nuget@v2
