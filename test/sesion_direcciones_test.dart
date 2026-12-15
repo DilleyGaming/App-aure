@@ -11,6 +11,8 @@ void main() {
 
     test('respeta puertos explícitos y HTTPS', () {
       expect(Sesion.limpiar('http://192.168.1.136:80'), 'http://192.168.1.136:80');
+      expect(Sesion.limpiar('http://192.168.1.136:8123'), 'http://192.168.1.136:8123');
+      expect(Sesion.limpiar('http://[fc00::1]:80'), 'http://[fc00::1]:80');
       expect(Sesion.limpiar('https://casa.example.com'), 'https://casa.example.com');
       expect(Sesion.limpiar('https://100.77.223.66'), 'https://100.77.223.66');
     });

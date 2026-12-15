@@ -70,10 +70,14 @@ class Sesion {
       u = u.substring(0, u.length - 1);
     }
     final uri = Uri.tryParse(u);
+    final puertoExplicito = RegExp(
+      r'^https?://(?:\[[^\]]+\]|[^/?#:]+):\d+(?:[/?#]|$)',
+      caseSensitive: false,
+    ).hasMatch(u);
     if (uri != null &&
         uri.scheme == 'http' &&
         uri.host.isNotEmpty &&
-        !uri.hasPort &&
+        !puertoExplicito &&
         PoliticaConexion.hostLocal(uri.host)) {
       u = uri.replace(port: 8123).toString();
     }
