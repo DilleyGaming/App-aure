@@ -144,18 +144,31 @@ class _RaizState extends State<Raiz> {
         });
     final url = await Sesion.direccionCasa();
     final fuera = await Sesion.direccionFuera();
+    final direccionesGuardadas = url == null ? null : PoliticaConexion.direccionesSeguras(url, fuera ?? '');
     final token = await _almacen.read(key: 'token');
     final renovacion = await _almacen.read(key: 'refresh_token');
-    if (url != null) _url = url;
-    if (fuera != null) _urlFuera = fuera;
+    if (direccionesGuardadas != null) {
+      _url = direccionesGuardadas.first;
+      _urlFuera = direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '';
+      if (fuera != null && fuera.isNotEmpty && _urlFuera.isEmpty) {
+        await Sesion.guardarDirecciones(_url, '');
+      }
+    } else if (url != null) {
+      _url = 'http://';
+      _urlFuera = '';
+      _errorInicial = t('conectar.direccionInsegura');
+    }
     // Acceso de invitado: si ya ha caducado, este móvil deja de entrar en la casa.
     final invitado = await Invitados.acceso();
-    if (invitado != null && invitado.$1.isBefore(DateTime.now())) {
-      await _olvidarSesion();
+    if (invitado != null && !Invitados.nuevasInvitacionesHabilitadas) {
+      await _olvidarSesion(casaInvitada: url);
+      _errorInicial = t('inv.legacyDesactivado');
+    } else if (invitado != null && invitado.$1.isBefore(DateTime.now())) {
+      await _olvidarSesion(casaInvitada: url);
       _errorInicial = t('inv.caducadoTuyo');
-    } else if (url != null && (token != null || renovacion != null)) {
+    } else if (direccionesGuardadas != null && (token != null || renovacion != null)) {
       final casa = HaHome(
-        [url, if (fuera != null) fuera],
+        direccionesGuardadas,
         token ?? '',
         renovar: renovacion == null ? null : (base) => Sesion.renovar(base, renovacion),
       );
@@ -165,10 +178,10 @@ class _RaizState extends State<Raiz> {
       // Casas guardadas de versiones anteriores: la actual pasa a la lista.
       if (CasasStore.i.actual == null) {
         await CasasStore.i.recordar(CasaGuardada(
-          id: url,
-          nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(url),
-          casa: url,
-          fuera: fuera ?? '',
+          id: direccionesGuardadas.first,
+          nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direccionesGuardadas.first),
+          casa: direccionesGuardadas.first,
+          fuera: direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '',
           token: token,
           renovacion: renovacion,
         ));
@@ -234,14 +247,16 @@ class _RaizState extends State<Raiz> {
       final n = d.invitadoNombre;
       if (n != null && n.isNotEmpty) await PerfilStore.i.cambiarApodo(n);
     }
-    await CasasStore.i.recordar(CasaGuardada(
-      id: direcciones.first,
-      nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direcciones.first),
-      casa: direcciones.first,
-      fuera: direcciones.length > 1 ? direcciones[1] : '',
-      token: conToken ? d.token.trim() : null,
-      renovacion: conToken ? null : renovacion,
-    ));
+    if (!esInvitado) {
+      await CasasStore.i.recordar(CasaGuardada(
+        id: direcciones.first,
+        nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direcciones.first),
+        casa: direcciones.first,
+        fuera: direcciones.length > 1 ? direcciones[1] : '',
+        token: conToken ? d.token.trim() : null,
+        renovacion: conToken ? null : renovacion,
+      ));
+    }
     final vista = await _almacen.read(key: 'bienvenida_vista');
     final anterior = _casa;
     if (anterior != null) {
@@ -266,6 +281,25 @@ class _RaizState extends State<Raiz> {
       if (c.id == id) destino = c;
     }
     if (destino == null) return;
+    final direccionesSeguras = PoliticaConexion.direccionesSeguras(destino.casa, destino.fuera);
+    if (direccionesSeguras == null) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(t('conectar.direccionInsegura'))),
+        );
+      }
+      return;
+    }
+    if (destino.fuera.isNotEmpty && direccionesSeguras.length < 2) {
+      destino = CasaGuardada(
+        id: destino.id,
+        nombre: destino.nombre,
+        casa: direccionesSeguras.first,
+        token: destino.token,
+        renovacion: destino.renovacion,
+      );
+      await CasasStore.i.recordar(destino);
+    }
     final anterior = _casa;
     Reposo.i.detener();
     setState(() {
@@ -275,7 +309,10 @@ class _RaizState extends State<Raiz> {
     });
     Future<void>.delayed(const Duration(milliseconds: 900), () => anterior?.dispose());
     // La casa elegida pasa a ser la de siempre al abrir la app.
-    await Sesion.guardarDirecciones(destino.casa, destino.fuera);
+    await Sesion.guardarDirecciones(
+      direccionesSeguras.first,
+      direccionesSeguras.length > 1 ? direccionesSeguras[1] : '',
+    );
     if (destino.token != null) {
       await _almacen.write(key: 'token', value: destino.token);
     } else {
@@ -289,15 +326,15 @@ class _RaizState extends State<Raiz> {
     await CasasStore.i.marcarActiva(destino.id);
     final r = destino.renovacion;
     final casa = HaHome(
-      destino.direcciones,
+      direccionesSeguras,
       destino.token ?? '',
       renovar: r == null ? null : (base) => Sesion.renovar(base, r),
     );
     await casa.start();
     if (!mounted) return;
     setState(() {
-      _url = destino!.casa;
-      _urlFuera = destino.fuera;
+      _url = direccionesSeguras.first;
+      _urlFuera = direccionesSeguras.length > 1 ? direccionesSeguras[1] : '';
       _casa = casa;
       _cargando = false;
     });
@@ -320,10 +357,17 @@ class _RaizState extends State<Raiz> {
     await DispositivoStore.i.olvidar();
   }
 
-  Future<void> _olvidarSesion() async {
+  Future<void> _olvidarSesion({String? casaInvitada}) async {
     await _almacen.delete(key: 'token');
     await _almacen.delete(key: 'refresh_token');
     if (await Invitados.acceso() != null) {
+      final direccion = casaInvitada ?? await Sesion.direccionCasa();
+      if (direccion != null) {
+        final ids = [for (final c in CasasStore.i.casas) if (c.casa == direccion) c.id];
+        for (final id in ids) {
+          await CasasStore.i.olvidar(id);
+        }
+      }
       await Invitados.olvidarAcceso();
       await PerfilStore.i.cambiarInvitado(false);
       await PerfilStore.i.cambiarApodo('');

@@ -15,6 +15,8 @@ void main() {
         'http://10.0.0.2',
         'http://172.31.4.2',
         'http://homeassistant.local:8123',
+        'http://[fc00::1]:8123',
+        'http://[fe80::1]:8123',
       ]) {
         expect(PoliticaConexion.validar(url), isNull, reason: url);
       }
@@ -22,7 +24,20 @@ void main() {
 
     test('rechaza HTTP externo y cualquier direccion exterior HTTP', () {
       expect(PoliticaConexion.validar('http://casa.example.com'), 'insecure');
+      expect(PoliticaConexion.validar('http://fcevil.example'), 'insecure');
+      expect(PoliticaConexion.validar('http://fdattacker.example'), 'insecure');
       expect(PoliticaConexion.validar('http://192.168.1.15', exterior: true), 'insecure');
+    });
+
+    test('pone en cuarentena una direccion exterior guardada insegura', () {
+      expect(
+        PoliticaConexion.direccionesSeguras('http://homeassistant.local:8123', 'http://casa.example.com'),
+        ['http://homeassistant.local:8123'],
+      );
+      expect(
+        PoliticaConexion.direccionesSeguras('http://casa.example.com', 'https://casa.example.com'),
+        isNull,
+      );
     });
 
     test('rechaza credenciales y esquemas inesperados', () {

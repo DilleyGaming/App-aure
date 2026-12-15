@@ -17,6 +17,7 @@ import '../invitados.dart';
 import '../pin.dart';
 import '../reposo.dart';
 import '../resumen_manana.dart';
+import '../seguridad/politica_conexion.dart';
 import '../sesion.dart';
 import '../widget_casa.dart';
 import '../theme.dart';
@@ -277,11 +278,32 @@ Future<void> editarDirecciones(BuildContext context, HaHome home) async {
   final c1 = Sesion.limpiar(casa.text);
   final c2 = Sesion.limpiar(fuera.text);
   if (c1.isEmpty) return;
-  await Sesion.guardarDirecciones(c1, c2);
-  home.direcciones
-    ..clear()
-    ..add(c1);
-  if (c2.isNotEmpty) home.direcciones.add(c2);
+  final seguras = PoliticaConexion.direccionesSeguras(c1, c2);
+  if (seguras == null) {
+    if (context.mounted) Avisos.mostrar(context, t('conectar.direccionInsegura'), icono: Icons.gpp_bad_outlined);
+    return;
+  }
+  if (c2.isNotEmpty && seguras.length < 2) {
+    if (context.mounted) Avisos.mostrar(context, t('conectar.fueraInsegura'), icono: Icons.gpp_bad_outlined);
+    return;
+  }
+  await Sesion.guardarDirecciones(seguras.first, seguras.length > 1 ? seguras[1] : '');
+  final guardada = CasasStore.i.actual;
+  if (guardada != null) {
+    final actualizada = CasaGuardada(
+      id: guardada.id,
+      nombre: guardada.nombre,
+      casa: seguras.first,
+      fuera: seguras.length > 1 ? seguras[1] : '',
+      token: guardada.token,
+      renovacion: guardada.renovacion,
+    );
+    await CasasStore.i.recordar(actualizada);
+  }
+  if (!home.actualizarDirecciones(seguras)) {
+    if (context.mounted) Avisos.mostrar(context, t('conectar.direccionInsegura'), icono: Icons.gpp_bad_outlined);
+    return;
+  }
   if (context.mounted) Avisos.mostrar(context, t('dir.guardadas'), icono: Icons.public);
 }
 
@@ -368,10 +390,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ResumenManana.comprobar(context, widget.home);
       Future<void>.delayed(const Duration(seconds: 3), () {
         if (mounted) Actualizar.comprobar(context);
-      });
-      // Los invitados caducados se borran solos de la casa.
-      Future<void>.delayed(const Duration(seconds: 12), () {
-        if (mounted) widget.home.limpiarInvitados();
       });
     });
   }

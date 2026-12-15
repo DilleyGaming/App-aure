@@ -16,9 +16,9 @@ class Invitados {
   Invitados._();
 
   /// Las invitaciones heredadas incluyen credenciales temporales de Home
-  /// Assistant dentro del QR. Se mantienen las sesiones ya creadas hasta que
-  /// caduquen, pero no se emiten ni aceptan nuevas mientras no exista un canje
-  /// de un solo uso con permisos aplicados por el servidor.
+  /// Assistant dentro del QR. No se emiten ni aceptan nuevas; al actualizar,
+  /// las sesiones locales se eliminan y un administrador revoca los usuarios
+  /// heredados en Home Assistant.
   static const nuevasInvitacionesHabilitadas = false;
 
   static const _almacen = FlutterSecureStorage();

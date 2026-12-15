@@ -783,6 +783,7 @@ const _textos = <String, List<String>>{
   'inv.hasta': ['Hasta el {f}', 'Until {f}', 'حتى {f}'],
   'inv.caducado': ['Caducado', 'Expired', 'منتهٍ'],
   'inv.caducadoTuyo': ['Tu acceso de invitado ha caducado.', 'Your guest access has expired.', 'انتهى وصولك كضيف.'],
+  'inv.legacyDesactivado': ['Por seguridad, el acceso de invitado antiguo se ha cerrado. El propietario deberá darte acceso con el nuevo sistema cuando esté disponible.', 'For security, legacy guest access has been closed. The owner will need to grant access through the new system when available.', 'لأسباب أمنية، تم إغلاق وصول الضيف القديم. سيحتاج المالك إلى منحك الوصول عبر النظام الجديد عند توفره.'],
   'inv.quitar': ['Quitar acceso', 'Remove access', 'إزالة الوصول'],
   'inv.qrExplica': ['Que lo escanee con la app de Auré, en «Escanear código QR». Entra solo, sin contraseña.', 'Have them scan it with the Auré app, under "Scan QR code". It signs in by itself.', 'اطلب منه مسحه من تطبيق أوري عبر «امسح رمز QR». يدخل تلقائيًا.'],
 

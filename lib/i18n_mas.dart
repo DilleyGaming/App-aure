@@ -420,6 +420,7 @@ const textosMas = <String, List<String>>{
   'inv.hasta': ['Jusqu\'au {f}', 'До {f}', '{f} तक'],
   'inv.caducado': ['Expiré', 'Истёк', 'समाप्त'],
   'inv.caducadoTuyo': ['Votre accès invité a expiré.', 'Ваш гостевой доступ истёк.', 'आपकी मेहमान पहुँच समाप्त हो गई है।'],
+  'inv.legacyDesactivado': ['Pour des raisons de sécurité, l’ancien accès invité a été fermé. Le propriétaire devra vous donner accès avec le nouveau système lorsqu’il sera disponible.', 'Из соображений безопасности прежний гостевой доступ закрыт. Владелец сможет предоставить доступ через новую систему, когда она станет доступна.', 'सुरक्षा के लिए पुरानी मेहमान पहुँच बंद कर दी गई है। नई प्रणाली उपलब्ध होने पर मालिक को आपको उससे पहुँच देनी होगी।'],
   'inv.quitar': ['Retirer l\'accès', 'Отозвать доступ', 'पहुँच हटाएँ'],
   'inv.qrExplica': ['Qu\'il le scanne avec l\'app Auré, dans « Scanner le code QR ». La connexion se fait toute seule.', 'Пусть отсканирует его в приложении Auré через «Сканировать QR-код». Вход выполнится сам.', 'उनसे इसे Auré ऐप में «QR कोड स्कैन करें» से स्कैन करवाएँ। साइन इन अपने आप हो जाएगा।'],
   'inst.titulo': ['Mode installateur', 'Режим установщика', 'इंस्टॉलर मोड'],

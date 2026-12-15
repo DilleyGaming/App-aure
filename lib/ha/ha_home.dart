@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../costumbres.dart';
 import '../i18n.dart';
+import '../seguridad/politica_conexion.dart';
 import '../uso.dart';
 import '../voz.dart';
 import 'agrupacion_televisores.dart';
@@ -77,9 +78,12 @@ class Persona {
 class HaHome extends ChangeNotifier {
   /// [direcciones]: primero la de casa y después la de fuera (si hay). Auré usa sola la que responda.
   /// [renovar]: si la sesión es con usuario y contraseña, pide un token nuevo cuando caduca.
-  HaHome(this.direcciones, this.token, {this.renovar}) : baseUrl = direcciones.first;
+  HaHome(List<String> direcciones, this.token, {this.renovar})
+      : _direcciones = List<String>.of(direcciones),
+        baseUrl = direcciones.isEmpty ? '' : direcciones.first;
 
-  final List<String> direcciones;
+  final List<String> _direcciones;
+  List<String> get direcciones => List<String>.unmodifiable(_direcciones);
   String baseUrl;
   String token;
   final Future<String?> Function(String base)? renovar;
@@ -148,6 +152,7 @@ class HaHome extends ChangeNotifier {
   final Map<int, Completer<bool?>> _esperasAccion = {};
   Timer? _reintento;
   Timer? _renovacion;
+  Timer? _reintentoRevocacion;
   bool _fueraDeLinea = false;
   bool _cerrado = false;
   String? _conversacionId;
@@ -218,6 +223,12 @@ class HaHome extends ChangeNotifier {
   // ---------- Conexión ----------
 
   Future<void> start() async {
+    if (!_normalizarDirecciones()) {
+      status = HaStatus.error;
+      error = t('conectar.direccionInsegura');
+      _avisar();
+      return;
+    }
     await _elegirDireccion();
     if (renovar != null) {
       await _renovarToken();
@@ -246,9 +257,17 @@ class HaHome extends ChangeNotifier {
 
   /// Prueba primero la dirección de casa y, si no responde, la de fuera.
   Future<void> _elegirDireccion() async {
-    if (direcciones.length < 2) return;
-    for (var i = 0; i < direcciones.length; i++) {
-      final url = direcciones[i];
+    if (!_normalizarDirecciones()) {
+      status = HaStatus.error;
+      error = t('conectar.direccionInsegura');
+      return;
+    }
+    if (_direcciones.length < 2) {
+      baseUrl = _direcciones.first;
+      return;
+    }
+    for (var i = 0; i < _direcciones.length; i++) {
+      final url = _direcciones[i];
       try {
         // manifest.json no necesita sesión: así no queda un "acceso no válido" en el registro.
         await http
@@ -267,11 +286,46 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Dirección de casa o de fuera que se está usando ahora.
-  bool get usandoFuera => direcciones.length > 1 && baseUrl != direcciones.first;
+  bool get usandoFuera => _direcciones.length > 1 && baseUrl != _direcciones.first;
+
+  bool _normalizarDirecciones() {
+    if (_direcciones.isEmpty) return false;
+    final seguras = PoliticaConexion.direccionesSeguras(
+      _direcciones.first,
+      _direcciones.length > 1 ? _direcciones[1] : '',
+    );
+    if (seguras == null) return false;
+    _direcciones
+      ..clear()
+      ..addAll(seguras);
+    if (!_direcciones.contains(baseUrl)) baseUrl = _direcciones.first;
+    return true;
+  }
+
+  /// Única entrada para cambiar endpoints después de crear la conexión.
+  bool actualizarDirecciones(List<String> nuevas) {
+    if (nuevas.isEmpty) return false;
+    final anteriores = List<String>.of(_direcciones);
+    _direcciones
+      ..clear()
+      ..addAll(nuevas);
+    if (!_normalizarDirecciones()) {
+      _direcciones
+        ..clear()
+        ..addAll(anteriores);
+      return false;
+    }
+    if (!_direcciones.contains(baseUrl)) baseUrl = _direcciones.first;
+    _fueraDeLinea = true;
+    _ws?.close();
+    _programarReintento();
+    _avisar();
+    return true;
+  }
 
   Future<bool> _renovarToken() async {
     final r = renovar;
-    if (r == null) return false;
+    if (r == null || !_normalizarDirecciones() || !_direcciones.contains(baseUrl)) return false;
     try {
       final nuevo = await r(baseUrl);
       if (nuevo != null) {
@@ -488,6 +542,7 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'auth/current_user'}, (r) {
       usuarioNombre = r['name'] as String?;
       esAdmin = r['is_admin'] == true;
+      if (esAdmin) unawaited(revocarInvitadosLegacy());
       _avisar();
     });
     _enviar({'type': 'person/list'}, (r) {
@@ -578,6 +633,7 @@ class HaHome extends ChangeNotifier {
     _cerrado = true;
     _reintento?.cancel();
     _renovacion?.cancel();
+    _reintentoRevocacion?.cancel();
     _ws?.close();
     super.dispose();
   }
@@ -1673,6 +1729,35 @@ class HaHome extends ChangeNotifier {
       final hasta = inv.$3;
       if (hasta != null && hasta.isBefore(ahora)) await borrarUsuario(inv.$1);
     }
+  }
+
+  /// Retirada del mecanismo antiguo: borrar el usuario revoca también todas sus
+  /// credenciales `invitado_*`. Reintenta mientras la casa o algún borrado falle.
+  Future<void> revocarInvitadosLegacy() async {
+    if (!esAdmin) return;
+    _reintentoRevocacion?.cancel();
+    final r = await _pedir({'type': 'config/auth/list'});
+    if (r is! List) {
+      _programarRevocacion();
+      return;
+    }
+    var completo = true;
+    for (final u in r) {
+      if (u is! Map) continue;
+      final nombre = (u['name'] ?? '').toString();
+      if (!nombre.startsWith(_prefijoInvitado)) continue;
+      if (!await borrarUsuario(u['id'].toString())) completo = false;
+    }
+    if (!completo) _programarRevocacion();
+  }
+
+  void _programarRevocacion() {
+    if (_cerrado) return;
+    _reintentoRevocacion?.cancel();
+    _reintentoRevocacion = Timer(
+      const Duration(seconds: 30),
+      () => unawaited(revocarInvitadosLegacy()),
+    );
   }
 
   /// Palabra con la que despiertan los micrófonos de la casa ("Okay Nabu"…), o null si no hay micrófonos.
