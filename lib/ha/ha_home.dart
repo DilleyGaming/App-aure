@@ -12,6 +12,7 @@ import '../i18n.dart';
 import '../uso.dart';
 import '../voz.dart';
 import 'agrupacion_televisores.dart';
+import 'inventario_fisico.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
 class HaEntity {
@@ -114,6 +115,11 @@ class HaHome extends ChangeNotifier {
   final Map<String, String> _plataformaDe = {};
   final Map<String, String> _fabricanteDispositivo = {};
   final Map<String, String> _modeloDispositivo = {};
+  List<RegistroDispositivo> _registroDispositivos = const [];
+  List<RegistroEntidad> _registroEntidades = const [];
+  bool _areasListas = false;
+  bool _dispositivosListos = false;
+  bool _entidadesListas = false;
 
   WebSocket? _ws;
   int _siguienteId = 0;
@@ -465,13 +471,16 @@ class HaHome extends ChangeNotifier {
         for (final a in r as List)
           if (soloAreas == null || soloAreas!.contains(a['area_id'])) HaArea(a['area_id'] as String, a['name'] as String),
       ];
+      _areasListas = true;
       _avisar();
     });
     _enviar({'type': 'config/device_registry/list'}, (r) {
       _areaDispositivo.clear();
       _fabricanteDispositivo.clear();
       _modeloDispositivo.clear();
-      for (final d in r as List) {
+      final lista = r as List;
+      _registroDispositivos = [for (final d in lista) RegistroDispositivo.desde(d as Map)];
+      for (final d in lista) {
         final id = d['id'] as String;
         final area = d['area_id'];
         if (area != null) _areaDispositivo[id] = area as String;
@@ -480,19 +489,23 @@ class HaHome extends ChangeNotifier {
         if (fabricante != null && fabricante.isNotEmpty) _fabricanteDispositivo[id] = fabricante;
         if (modelo != null && modelo.isNotEmpty) _modeloDispositivo[id] = modelo;
       }
+      _dispositivosListos = true;
       _avisar();
     });
     _enviar({'type': 'config/entity_registry/list'}, (r) {
       _areaDirecta.clear();
       _dispositivoDe.clear();
       _plataformaDe.clear();
-      for (final e in r as List) {
+      final lista = r as List;
+      _registroEntidades = [for (final e in lista) RegistroEntidad.desde(e as Map)];
+      for (final e in lista) {
         final id = e['entity_id'] as String;
         if (e['area_id'] != null) _areaDirecta[id] = e['area_id'] as String;
         if (e['device_id'] != null) _dispositivoDe[id] = e['device_id'] as String;
         final plataforma = e['platform']?.toString();
         if (plataforma != null && plataforma.isNotEmpty) _plataformaDe[id] = plataforma;
       }
+      _entidadesListas = true;
       _avisar();
     });
     _avisar();
@@ -537,6 +550,39 @@ class HaHome extends ChangeNotifier {
     }
     return null;
   }
+
+  bool get registrosListos => _areasListas && _dispositivosListos && _entidadesListas;
+
+  Map<String, EstadoInventario> get _estadosInventario => {
+        for (final e in entities.values) e.id: EstadoInventario.desde(e.id, e.state, e.attributes),
+      };
+
+  List<DispositivoFisico> get inventarioFisico {
+    final remotos = entities.values
+        .where((e) => e.domain == 'remote' && e.state != 'unavailable')
+        .toList(growable: false);
+    final relacionado = remotos.length == 1 ? teleDelMando(remotos.single)?.id : null;
+    return construirInventarioFisico(
+      dispositivos: _registroDispositivos,
+      entidades: _registroEntidades,
+      estados: _estadosInventario,
+      relacionTeleSinAreaId: relacionado,
+    );
+  }
+
+  Map<String, dynamic> diagnosticoSanitizado() => crearDiagnosticoSanitizado(
+        inventario: inventarioFisico,
+        entidades: {for (final e in _registroEntidades) e.entityId: e},
+        estados: _estadosInventario,
+        areas: areas.length,
+        estadoConexion: switch (status) {
+          HaStatus.connecting => EstadoConexionDiagnostico.connecting,
+          HaStatus.connected => EstadoConexionDiagnostico.connected,
+          HaStatus.error => EstadoConexionDiagnostico.error,
+        },
+        usandoFuera: usandoFuera,
+        registrosListos: registrosListos,
+      );
 
   List<HaEntity> get devices {
     final lista = entities.values

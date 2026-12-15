@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../ha/ha_home.dart';
 import '../i18n.dart';
@@ -32,6 +35,7 @@ class InstaladorScreen extends StatelessWidget {
           final sinEstancia = micros.where((m) => home.areaOf(m.id) == null).toList();
           final fallan = home.noResponden;
           final pilas = home.pilas;
+          final inventario = home.inventarioFisico;
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
             children: [
@@ -64,7 +68,7 @@ class InstaladorScreen extends StatelessWidget {
                       runSpacing: 10,
                       children: [
                         _cifra('${home.areas.length}', t('inst.estancias')),
-                        _cifra('${home.devices.length}', t('inst.aparatos')),
+                        _cifra('${inventario.length}', t('inst.aparatosFisicos')),
                         _cifra('${micros.length}', t('inst.micros')),
                         _cifra('${home.camaras.length}', t('inst.camaras')),
                         _cifra('${fallan.length}', t('inst.fallan')),
@@ -72,6 +76,33 @@ class InstaladorScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+
+              const SizedBox(height: 12),
+              Semantics(
+                button: true,
+                label: t('inst.copiarDiagnostico'),
+                child: OutlinedButton.icon(
+                  onPressed: home.registrosListos
+                      ? () async {
+                          final texto = const JsonEncoder.withIndent('  ').convert(home.diagnosticoSanitizado());
+                          await Clipboard.setData(ClipboardData(text: texto));
+                          if (context.mounted) {
+                            Avisos.mostrar(
+                              context,
+                              t('inst.diagnosticoCopiado'),
+                              icono: Icons.verified_user_outlined,
+                            );
+                          }
+                        }
+                      : null,
+                  icon: const Icon(Icons.content_copy, size: 18),
+                  label: Text(home.registrosListos ? t('inst.copiarDiagnostico') : t('inst.preparandoInventario')),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(t('inst.diagnosticoPrivado'), style: sans(11, color: AureColors.grisOscuro)),
               ),
 
               // Lo que no responde
