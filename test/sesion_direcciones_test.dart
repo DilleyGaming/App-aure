@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('normalizacion de direcciones Home Assistant', () {
-    test('completa esquema y puerto estándar en IP local y Tailscale', () {
-      expect(Sesion.limpiar('192.168.1.136'), 'http://192.168.1.136:8123');
-      expect(Sesion.limpiar('http://192.168.1.136'), 'http://192.168.1.136:8123');
-      expect(Sesion.limpiar('100.77.223.66'), 'http://100.77.223.66:8123');
+    test('completa el esquema sin adivinar el puerto', () {
+      expect(Sesion.limpiar('192.168.1.136'), 'http://192.168.1.136');
+      expect(Sesion.limpiar('http://192.168.1.136'), 'http://192.168.1.136');
+      expect(Sesion.limpiar('100.77.223.66'), 'http://100.77.223.66');
     });
 
     test('respeta puertos explícitos y HTTPS', () {
@@ -18,7 +18,7 @@ void main() {
     });
 
     test('acepta esquemas escritos con mayúsculas', () {
-      expect(Sesion.limpiar('HTTP://192.168.1.136'), 'http://192.168.1.136:8123');
+      expect(Sesion.limpiar('HTTP://192.168.1.136'), 'http://192.168.1.136');
       expect(Sesion.limpiar('HTTPS://casa.example.com'), 'https://casa.example.com');
     });
   });
