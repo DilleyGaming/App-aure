@@ -68,6 +68,20 @@ jobs:
           cd /tmp/apk && git init -q -b apk && git add Aure.apk version.json
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK de Auré"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk
+      - name: Publicar APK aislado de esta prueba
+        if: github.ref == 'refs/heads/feat/aure-priorities-reversible'
+        shell: bash
+        run: |
+          rama=apk-pruebas-aure-priorities
+          mkdir -p /tmp/apk-prueba
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/apk-prueba/Aure-prueba.apk
+          cd /tmp/apk-prueba
+          sha256sum Aure-prueba.apk > SHA256SUMS.txt
+          printf 'commit=%s\nrun=%s\n' '${{ github.sha }}' '${{ github.run_id }}' > ORIGEN.txt
+          git init -q -b "$rama"
+          git add Aure-prueba.apk SHA256SUMS.txt ORIGEN.txt
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK aislado de prueba de Auré"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$rama"
 
   windows:
     name: Windows (.exe)
