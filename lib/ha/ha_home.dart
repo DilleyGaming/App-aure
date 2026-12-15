@@ -660,7 +660,7 @@ class HaHome extends ChangeNotifier {
     final remotos = entities.values
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .toList(growable: false);
-    final relacionado = remotos.length == 1 ? teleDelMando(remotos.single)?.id : null;
+    final relacionado = relacionTeleUnica(remotos.map((mando) => teleDelMando(mando)?.id));
     return construirInventarioFisico(
       dispositivos: _registroDispositivos,
       entidades: _registroEntidades,
@@ -701,7 +701,7 @@ class HaHome extends ChangeNotifier {
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
-    final anclaSinArea = remotosActivos.length == 1 ? teleDelMando(remotosActivos.single) : null;
+    final anclaSinAreaId = relacionTeleUnica(remotosActivos.map((mando) => teleDelMando(mando)?.id));
     final gruposTele = agruparTelevisores(
       media.map((e) {
         final dispositivo = _dispositivoDe[e.id];
@@ -717,10 +717,9 @@ class HaHome extends ChangeNotifier {
           estado: e.state,
         );
       }),
-      // Para «Otros dispositivos» exigimos que el único mando de la casa se
-      // pueda relacionar con una TV física concreta. Sin esa asociación no
-      // agrupamos por intuición ni mezclamos posibles televisores distintos.
-      relacionSinAreaId: anclaSinArea?.id,
+      // Uno o varios mandos sirven de relación solo si todos apuntan de forma
+      // inequívoca al mismo reproductor. Dos teles distintas nunca se mezclan.
+      relacionSinAreaId: anclaSinAreaId,
     );
     final idsAgrupados = <String>{
       for (final grupo in gruposTele)
@@ -991,6 +990,8 @@ class HaHome extends ChangeNotifier {
       if (mismoDispositivo.length == 1) return mismoDispositivo.single;
     }
     final base = mando.id.split('.').last;
+    final nombreExacto = candidatos.where((e) => e.id.split('.').last == base).toList();
+    if (nombreExacto.length == 1) return nombreExacto.single;
     final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
     if (mismoNombre.length == 1) return mismoNombre.single;
     final area = areaOf(mando.id);
@@ -1013,6 +1014,8 @@ class HaHome extends ChangeNotifier {
       if (mismoDispositivo.length == 1) return mismoDispositivo.single;
     }
     final base = mando.id.split('.').last;
+    final nombreExacto = candidatos.where((e) => e.id.split('.').last == base).toList();
+    if (nombreExacto.length == 1) return nombreExacto.single;
     final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
     if (mismoNombre.length == 1) return mismoNombre.single;
     final area = areaOf(mando.id);

@@ -38,6 +38,16 @@ class GrupoTele {
   final List<EndpointTele> endpoints;
 }
 
+/// Consolida las relaciones descubiertas desde varios mandos solo cuando
+/// todas existen y apuntan al mismo reproductor. Un mando ambiguo o dos teles
+/// distintas invalidan la relación completa.
+String? relacionTeleUnica(Iterable<String?> relaciones) {
+  final lista = relaciones.toList(growable: false);
+  if (lista.isEmpty || lista.any((id) => id == null)) return null;
+  final unicas = lista.whereType<String>().toSet();
+  return unicas.length == 1 ? unicas.single : null;
+}
+
 List<GrupoTele> agruparTelevisores(
   Iterable<EndpointTele> todos, {
   String? relacionSinAreaId,

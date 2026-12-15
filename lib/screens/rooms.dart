@@ -94,7 +94,12 @@ class RoomPage extends StatelessWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(h.nombre, style: serif(34)),
+                                      Text(
+                                        h.nombre,
+                                        style: serif(h.areaId == null ? 28 : 34),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                       const SizedBox(height: 6),
                                       Text(
                                         t('hab.activos', {'a': '${aparatos.where((e) => e.isOn || e.state == 'open' || e.state == 'playing').length}', 'n': '${aparatos.length}'}),

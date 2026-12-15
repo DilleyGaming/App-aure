@@ -485,11 +485,17 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            _BarraSimplificada(
-              home: widget.home,
-              indice: _paginaMovil,
-              alCambiar: _irMovil,
-              alAjustes: () => abrirAjustes(context, widget.home, widget.alDesconectar),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              child: _paginaMovil == 1
+                  ? const SizedBox(width: double.infinity)
+                  : _BarraSimplificada(
+                      home: widget.home,
+                      indice: _paginaMovil,
+                      alCambiar: _irMovil,
+                      alAjustes: () => abrirAjustes(context, widget.home, widget.alDesconectar),
+                    ),
             ),
           ],
         ),
@@ -760,6 +766,9 @@ class _BarraSimplificada extends StatelessWidget {
           child: Row(
             children: [
               _item(0, AureIcono.casa, t('nav.inicio')),
+              // Cinco espacios mantienen la acción principal exactamente en el
+              // centro aunque esta experiencia tenga una opción menos a la izquierda.
+              const Expanded(child: SizedBox()),
               Expanded(
                 child: Center(
                   child: PulsarParaHablar(
@@ -767,6 +776,7 @@ class _BarraSimplificada extends StatelessWidget {
                     label: t('nav.aure'),
                     alTocar: () => alCambiar(1),
                     child: Semantics(
+                      key: const ValueKey('aure-centro'),
                       selected: indice == 1,
                       child: const BreathingOrb(size: 58),
                     ),

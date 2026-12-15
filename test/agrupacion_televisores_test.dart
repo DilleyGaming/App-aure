@@ -187,4 +187,19 @@ void main() {
       expect(grupos, hasLength(2));
     });
   });
+
+  group('relacionTeleUnica', () {
+    test('acepta varios mandos cuando todos resuelven a la misma tele', () {
+      expect(
+        relacionTeleUnica(['media_player.television', 'media_player.television']),
+        'media_player.television',
+      );
+    });
+
+    test('rechaza mandos ambiguos o asociados a televisores diferentes', () {
+      expect(relacionTeleUnica(['media_player.television', null]), isNull);
+      expect(relacionTeleUnica(['media_player.television', 'media_player.dormitorio']), isNull);
+      expect(relacionTeleUnica(const []), isNull);
+    });
+  });
 }
