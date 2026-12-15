@@ -133,8 +133,16 @@ List<DispositivoFisico> construirInventarioFisico({
   required Map<String, EstadoInventario> estados,
   String? relacionTeleSinAreaId,
 }) {
-  final dispositivosPorId = {for (final d in dispositivos.where((d) => d.id.isNotEmpty)) d.id: d};
-  final entidadesValidas = entidades.where((e) => e.entityId.isNotEmpty).toList(growable: false);
+  // Home Assistant conserva en el registro entidades deshabilitadas u ocultas
+  // que no representan aparatos utilizables. No deben crear tarjetas ni inflar
+  // el inventario físico de Auré.
+  final entidadesValidas = entidades
+      .where((e) => e.entityId.isNotEmpty && !e.deshabilitada && !e.oculta)
+      .toList(growable: false);
+  final dispositivosConEntidad = entidadesValidas.map((e) => e.deviceId).whereType<String>().toSet();
+  final dispositivosPorId = {
+    for (final d in dispositivos.where((d) => d.id.isNotEmpty && dispositivosConEntidad.contains(d.id))) d.id: d,
+  };
   final entidadesPorId = {for (final e in entidadesValidas) e.entityId: e};
   final claves = <String>{
     ...dispositivosPorId.keys.map((id) => 'device:$id'),

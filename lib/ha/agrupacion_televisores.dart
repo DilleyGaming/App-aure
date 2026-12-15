@@ -112,6 +112,13 @@ List<GrupoTele> agruparTelevisores(
       for (final i in indices)
         if (_esAnclaFisica(endpoints[i])) raiz(i),
     };
+    // En instalaciones reales el registro de Android TV puede no publicar
+    // fabricante/modelo. El mando sigue siendo una relación explícita y segura:
+    // si apunta a un único media_player, ese endpoint puede actuar como ancla.
+    if (anclas.isEmpty && entrada.key == null && relacionSinAreaId != null) {
+      final relacionados = indices.where((i) => endpoints[i].entityId == relacionSinAreaId).toList();
+      if (relacionados.length == 1) anclas.add(raiz(relacionados.single));
+    }
     if (anclas.length != 1) continue;
     final ancla = anclas.single;
     final fisicosGenericos = <int>{
@@ -165,7 +172,7 @@ List<GrupoTele> agruparTelevisores(
 
 bool _esTelevision(EndpointTele e) {
   final clase = _normalizar(e.claseDispositivo ?? '');
-  if (clase == 'speaker' || clase == 'receiver') return false;
+  if (clase == 'speaker' || clase == 'receiver') return _esReproductorMusicalDeTele(e);
   if (clase == 'tv' || clase == 'television') return true;
 
   final plataforma = _normalizar(e.plataforma ?? '');
@@ -187,6 +194,7 @@ bool _esTelevision(EndpointTele e) {
 }
 
 bool _esEndpointAuxiliar(EndpointTele e) {
+  if (_esReproductorMusicalDeTele(e)) return true;
   final plataforma = _normalizar(e.plataforma ?? '');
   if (const {'cast', 'chromecast', 'universal', 'spotify', 'dlna digital media renderer'}.contains(plataforma)) {
     return true;
@@ -200,12 +208,38 @@ bool _esEndpointAuxiliar(EndpointTele e) {
 String _tipoAuxiliar(EndpointTele e) {
   final plataforma = _normalizar(e.plataforma ?? '');
   final nombre = _normalizar(e.nombre);
+  if (_esReproductorMusicalDeTele(e)) {
+    // Music Assistant puede publicar a la vez el reproductor de destino («TV»)
+    // y otro que muestra la pista («Música en la tele»). Son dos capacidades
+    // distintas de la misma televisión, no dos televisores físicos.
+    return nombre.contains('musica') || nombre.contains('music')
+        ? 'music_assistant_track'
+        : 'music_assistant_tv';
+  }
   if (plataforma == 'cast' ||
       plataforma == 'chromecast' ||
       RegExp(r'(^| )(cast|chromecast)( |$)').hasMatch(nombre)) {
     return 'cast';
   }
   return 'reproductor';
+}
+
+bool _esReproductorMusicalDeTele(EndpointTele e) {
+  if (_normalizar(e.plataforma ?? '') != 'music assistant') return false;
+  final nombre = _nombreBase(e.nombre);
+  return const {
+        'tv',
+        'tele',
+        'televisor',
+        'television',
+        'smart tv',
+        'android tv',
+        'google tv',
+        'musica en la tele',
+        'music on tv',
+      }.contains(nombre) ||
+      nombre.startsWith('musica en la tele ') ||
+      nombre.startsWith('music on tv ');
 }
 
 bool _esNombreGenericoTele(String nombre) {
@@ -302,7 +336,11 @@ String _nombreVisible(List<EndpointTele> grupo) {
 int _puntosNombre(String nombre) {
   final base = _normalizar(_limpiarSufijo(nombre));
   var puntos = 0;
-  if (const {'tv', 'tele', 'televisor', 'television'}.contains(base)) puntos += 100;
+  if (base == 'television' || base == 'televisor') {
+    puntos += 110;
+  } else if (base == 'tv' || base == 'tele') {
+    puntos += 100;
+  }
   if (!RegExp(r'\d').hasMatch(base)) puntos += 20;
   if (!base.contains('musica') && !base.contains('music')) puntos += 10;
   if (!RegExp(r'(^| )(cast|chromecast)( |$)').hasMatch(_normalizar(nombre))) puntos += 5;

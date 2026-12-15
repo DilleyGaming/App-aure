@@ -66,6 +66,27 @@ void main() {
     expect(inventario.single.entityIds, ['switch.enchufe_sin_registro']);
   });
 
+  test('ignora entidades deshabilitadas u ocultas y sus dispositivos vacios', () {
+    final inventario = construirInventarioFisico(
+      dispositivos: const [
+        RegistroDispositivo(id: 'device-disabled'),
+        RegistroDispositivo(id: 'device-hidden'),
+        RegistroDispositivo(id: 'device-active'),
+      ],
+      entidades: const [
+        RegistroEntidad(entityId: 'switch.disabled', deviceId: 'device-disabled', deshabilitada: true),
+        RegistroEntidad(entityId: 'switch.hidden', deviceId: 'device-hidden', oculta: true),
+        RegistroEntidad(entityId: 'switch.active', deviceId: 'device-active'),
+      ],
+      estados: const {
+        'switch.active': EstadoInventario(entityId: 'switch.active', estado: 'on'),
+      },
+    );
+
+    expect(inventario, hasLength(1));
+    expect(inventario.single.entityIds, ['switch.active']);
+  });
+
   test('agrupa endpoints inequivocos de una television fisica', () {
     final inventario = construirInventarioFisico(
       dispositivos: const [

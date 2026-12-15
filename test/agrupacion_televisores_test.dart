@@ -133,6 +133,51 @@ void main() {
       expect(grupos.single.nombre, 'Televisión');
     });
 
+    test('une el caso real sin áreas: Android TV, Cast y dos endpoints de Music Assistant', () {
+      final grupos = agruparTelevisores(
+        [
+          endpoint(
+            'media_player.musica_en_la_tele',
+            'Música en la tele',
+            dispositivo: 'music-track',
+            area: null,
+            plataforma: 'music_assistant',
+            clase: 'speaker',
+            estado: 'playing',
+          ),
+          endpoint(
+            'media_player.tv_2',
+            'TV',
+            dispositivo: 'music-tv',
+            area: null,
+            plataforma: 'music_assistant',
+            clase: 'speaker',
+          ),
+          endpoint(
+            'media_player.television',
+            'Televisión',
+            dispositivo: 'android-tv',
+            area: null,
+            plataforma: 'androidtv_remote',
+            clase: 'tv',
+          ),
+          endpoint(
+            'media_player.television_cast',
+            'Televisión (Cast)',
+            dispositivo: 'cast-tv',
+            area: null,
+            plataforma: 'cast',
+          ),
+        ],
+        relacionSinAreaId: 'media_player.television',
+      );
+
+      expect(grupos, hasLength(1));
+      expect(grupos.single.endpoints, hasLength(4));
+      expect(grupos.single.nombre, 'Televisión');
+      expect(grupos.single.principal.entityId, 'media_player.musica_en_la_tele');
+    });
+
     test('no une dos modelos identificables aunque estén en Otros dispositivos', () {
       final grupos = agruparTelevisores(
         [

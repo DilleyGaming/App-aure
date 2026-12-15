@@ -684,8 +684,13 @@ class HaHome extends ChangeNotifier {
       );
 
   List<HaEntity> get devices {
+    final omitidas = {
+      for (final e in _registroEntidades)
+        if (e.deshabilitada || e.oculta) e.entityId,
+    };
     final lista = entities.values
         .where((e) => controlables.contains(e.domain) && e.state != 'unavailable')
+        .where((e) => !omitidas.contains(e.id))
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
     lista.sort((a, b) => a.name.compareTo(b.name));
