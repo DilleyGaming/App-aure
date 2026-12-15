@@ -115,6 +115,17 @@ class DispositivoFisico {
 }
 
 const _dominiosControlables = {'light', 'switch', 'cover', 'climate', 'media_player', 'fan'};
+const _dominiosFisicosSinDispositivo = {
+  ..._dominiosControlables,
+  'lock',
+  'alarm_control_panel',
+  'camera',
+  'remote',
+  'vacuum',
+  'water_heater',
+  'humidifier',
+  'lawn_mower',
+};
 
 List<DispositivoFisico> construirInventarioFisico({
   required Iterable<RegistroDispositivo> dispositivos,
@@ -129,6 +140,7 @@ List<DispositivoFisico> construirInventarioFisico({
     ...dispositivosPorId.keys.map((id) => 'device:$id'),
     ...entidadesValidas
         .where((e) => e.deviceId == null || !dispositivosPorId.containsKey(e.deviceId))
+        .where((e) => _dominiosFisicosSinDispositivo.contains(e.dominio))
         .map((e) => 'entity:${e.entityId}'),
   }.toList()..sort();
   final indice = {for (final (i, clave) in claves.indexed) clave: i};

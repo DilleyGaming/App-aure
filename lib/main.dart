@@ -178,7 +178,7 @@ class _RaizState extends State<Raiz> {
       // Casas guardadas de versiones anteriores: la actual pasa a la lista.
       if (CasasStore.i.actual == null) {
         await CasasStore.i.recordar(CasaGuardada(
-          id: direccionesGuardadas.first,
+          id: CasaGuardada.nuevoId(),
           nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direccionesGuardadas.first),
           casa: direccionesGuardadas.first,
           fuera: direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '',
@@ -249,7 +249,7 @@ class _RaizState extends State<Raiz> {
     }
     if (!esInvitado) {
       await CasasStore.i.recordar(CasaGuardada(
-        id: direcciones.first,
+        id: CasaGuardada.nuevoId(),
         nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direcciones.first),
         casa: direcciones.first,
         fuera: direcciones.length > 1 ? direcciones[1] : '',

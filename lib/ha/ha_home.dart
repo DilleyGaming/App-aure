@@ -888,7 +888,7 @@ class HaHome extends ChangeNotifier {
     if (resultado == ResultadoAccion.aceptada) {
       _acciones.removeWhere(
         (a) =>
-            a.id != id &&
+            a.id < id &&
             a.entidadId == terminada.entidadId &&
             (a.resultado == ResultadoAccion.rechazada ||
                 a.resultado == ResultadoAccion.sinConfirmacion),

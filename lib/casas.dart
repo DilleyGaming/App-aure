@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -14,7 +15,8 @@ class CasaGuardada {
     this.renovacion,
   });
 
-  /// La dirección de casa sirve de identificador.
+  /// Identificador estable. En registros migrados puede ser la dirección antigua,
+  /// pero no cambia al editar endpoints.
   final String id;
   String nombre;
   final String casa;
@@ -44,6 +46,9 @@ class CasaGuardada {
 
   /// Nombre de respaldo a partir de la dirección (192.168.1.155 → "192.168.1.155").
   static String nombreDe(String url) => Uri.tryParse(url)?.host ?? url;
+
+  static String nuevoId() =>
+      'casa_${DateTime.now().microsecondsSinceEpoch}_${math.Random.secure().nextInt(0x7fffffff)}';
 }
 
 /// Las casas de este móvil y cuál está abierta ahora.

@@ -43,6 +43,29 @@ void main() {
     expect(inventario.single.entityIds, ['switch.huerfano']);
   });
 
+  test('no cuenta automatizaciones, escenas ni helpers huerfanos como aparatos fisicos', () {
+    final inventario = construirInventarioFisico(
+      dispositivos: const [],
+      entidades: const [
+        RegistroEntidad(entityId: 'automation.buenos_dias'),
+        RegistroEntidad(entityId: 'script.apagar_todo'),
+        RegistroEntidad(entityId: 'scene.cena'),
+        RegistroEntidad(entityId: 'sensor.valor_calculado', plataforma: 'template'),
+        RegistroEntidad(entityId: 'switch.enchufe_sin_registro', plataforma: 'mqtt'),
+      ],
+      estados: const {
+        'automation.buenos_dias': EstadoInventario(entityId: 'automation.buenos_dias', estado: 'on'),
+        'script.apagar_todo': EstadoInventario(entityId: 'script.apagar_todo', estado: 'off'),
+        'scene.cena': EstadoInventario(entityId: 'scene.cena', estado: 'scening'),
+        'sensor.valor_calculado': EstadoInventario(entityId: 'sensor.valor_calculado', estado: '24'),
+        'switch.enchufe_sin_registro': EstadoInventario(entityId: 'switch.enchufe_sin_registro', estado: 'on'),
+      },
+    );
+
+    expect(inventario, hasLength(1));
+    expect(inventario.single.entityIds, ['switch.enchufe_sin_registro']);
+  });
+
   test('agrupa endpoints inequivocos de una television fisica', () {
     final inventario = construirInventarioFisico(
       dispositivos: const [
