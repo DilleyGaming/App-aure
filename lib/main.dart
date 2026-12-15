@@ -7,6 +7,7 @@ import 'alertas.dart';
 import 'atajos.dart';
 import 'casas.dart';
 import 'dispositivo.dart';
+import 'experiencia.dart';
 import 'pantalla.dart';
 import 'ha/ha_home.dart';
 import 'i18n.dart';
@@ -124,6 +125,7 @@ class _RaizState extends State<Raiz> {
     await Voz.i.cargar();
     await Uso.i.cargar();
     await DispositivoStore.i.cargar();
+    await ExperienciaStore.i.cargar();
     await Alertas.iniciar();
     await Atajos.iniciar();
     await WidgetCasa.iniciar();

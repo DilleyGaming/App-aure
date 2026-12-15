@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../casas.dart';
+import '../experiencia.dart';
 import '../ha/ha_home.dart';
+import '../ha/trazabilidad.dart';
 import '../i18n.dart';
 import '../pantalla.dart';
 import '../perfil.dart';
@@ -105,7 +107,7 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([home, PerfilStore.i]),
+      listenable: Listenable.merge([home, PerfilStore.i, ExperienciaStore.i]),
       builder: (context, _) {
         final casa = estadoCasa(home);
         return ListView(
@@ -122,21 +124,29 @@ class HomeTab extends StatelessWidget {
                 aureLogo(size: 38),
               ],
             ),
+            const SizedBox(height: 10),
+            Align(alignment: AlignmentDirectional.centerStart, child: _EstadoConexion(home: home)),
+            if (home.ultimoFalloAccion != null) ...[
+              const SizedBox(height: 12),
+              _FalloAccion(home: home),
+            ],
             const SizedBox(height: 22),
             TuDia(home: home),
             if (home.personasEstado.isNotEmpty && !PerfilStore.i.invitado) ...[
               const SizedBox(height: 18),
               QuienEnCasa(home: home),
             ],
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
-              decoration: aureCard(radius: 26),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: HouseView(niveles: casa.niveles, colores: casa.colores),
+            if (!ExperienciaStore.i.simplificada) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
+                decoration: aureCard(radius: 26),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: HouseView(niveles: casa.niveles, colores: casa.colores),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 18),
             Row(
               children: [
@@ -203,6 +213,82 @@ class HomeTab extends StatelessWidget {
   }
 }
 
+class _EstadoConexion extends StatelessWidget {
+  const _EstadoConexion({required this.home});
+
+  final HaHome home;
+
+  @override
+  Widget build(BuildContext context) {
+    final (texto, icono, color) = switch (home.status) {
+      HaStatus.connected when home.usandoFuera =>
+        (t('estado.remoto'), Icons.cloud_done_outlined, AureColors.dorado),
+      HaStatus.connected => (t('estado.local'), Icons.home_outlined, AureColors.dorado),
+      HaStatus.connecting => (t('estado.conectando'), Icons.sync, AureColors.gris),
+      HaStatus.error => (t('estado.sinConexion'), Icons.cloud_off_outlined, const Color(0xFFE8A87C)),
+    };
+    return Semantics(
+      label: texto,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icono, size: 15, color: color),
+            const SizedBox(width: 6),
+            Text(texto, style: sans(12, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FalloAccion extends StatelessWidget {
+  const _FalloAccion({required this.home});
+
+  final HaHome home;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallo = home.ultimoFalloAccion!;
+    final nombre = fallo.entidadId == null
+        ? t('accion.dispositivo')
+        : (home.entities[fallo.entidadId]?.name ?? t('accion.dispositivo'));
+    final detalle = fallo.resultado == ResultadoAccion.sinConfirmacion
+        ? t('accion.sinConfirmacion')
+        : t('accion.rechazada', {'d': nombre});
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 4, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8A87C).withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE8A87C).withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline, size: 20, color: Color(0xFFE8A87C)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(detalle, style: sans(13))),
+            IconButton(
+              tooltip: t('comun.cerrar'),
+              onPressed: home.descartarFallosAccion,
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Dato extends StatelessWidget {
   const _Dato(this.icono, this.valor, this.texto);
 
@@ -238,7 +324,7 @@ class HousePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([home, PerfilStore.i]),
+      listenable: Listenable.merge([home, PerfilStore.i, ExperienciaStore.i]),
       builder: (context, _) {
         final casa = estadoCasa(home);
         return LayoutBuilder(

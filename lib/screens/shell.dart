@@ -7,6 +7,7 @@ import '../ha/ha_home.dart';
 import '../atajos.dart';
 import '../casas.dart';
 import '../dispositivo.dart';
+import '../experiencia.dart';
 import '../fondo_avisos.dart';
 import '../privacidad.dart';
 import '../i18n.dart';
@@ -63,6 +64,10 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
           subtitle: subtitulo == null ? null : Text(subtitulo, style: sans(13, color: AureColors.gris)),
           onTap: onTap,
         );
+    Widget seccion(String titulo) => Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 4),
+          child: Text(titulo.toUpperCase(), style: sans(11, color: AureColors.dorado, spacing: 1.4)),
+        );
     final nombreModo = switch (d.modo) {
       ModoDispositivo.movil => t('modo.movil'),
       ModoDispositivo.tablet => t('modo.tablet'),
@@ -81,11 +86,23 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
           const SizedBox(height: 6),
           Text(t('ajustes.conectada', {'url': home.baseUrl}), style: sans(14, color: AureColors.gris)),
           const SizedBox(height: 14),
-          if (!d.esPared)
+          if (!d.esPared) seccion(t('ajustes.seccionPersonal')),
+          if (!d.esPared) ...[
             opcion(Icons.person_outline, t('ajustes.preferencias'), t('ajustes.preferenciasSub'), () {
               Navigator.pop(hoja);
               abrirPreferencias(context, home);
             }),
+            opcion(
+              Icons.view_compact_alt_outlined,
+              t('experiencia.titulo'),
+              ExperienciaStore.i.simplificada ? t('experiencia.simplificada') : t('experiencia.clasica'),
+              () {
+                final nuevo = !ExperienciaStore.i.simplificada;
+                Navigator.pop(hoja);
+                ExperienciaStore.i.cambiar(nuevo);
+              },
+            ),
+          ],
           opcion(Icons.devices_outlined, t('modo.ajuste'), nombreModo, () {
             Navigator.pop(hoja);
             Navigator.of(context).push(MaterialPageRoute<void>(
@@ -102,6 +119,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
                 Navigator.pop(hoja);
               },
             ),
+          if (!invitado && !d.esPared) seccion(t('ajustes.seccionCasa')),
           if (!invitado && !d.esPared)
             opcion(
               Icons.home_work_outlined,
@@ -136,6 +154,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
                 abrirAureConecta(context, home);
               }),
           ],
+          if (home.esAdmin && !d.esPared) seccion(t('ajustes.seccionAdmin')),
           if (home.esAdmin && !d.esPared)
             opcion(Icons.room_service_outlined, t('serv.titulo'), t('serv.sub'), () {
               Navigator.pop(hoja);
@@ -323,6 +342,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    ExperienciaStore.i.addListener(_cambioExperiencia);
     Reposo.i.home = widget.home;
     Reposo.i.actividad();
     _vigilante;
@@ -358,6 +378,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    ExperienciaStore.i.removeListener(_cambioExperiencia);
     _paginasTablet.dispose();
     _paginasMovil.dispose();
     _vigilante.parar();
@@ -371,6 +392,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _cambioExperiencia() {
+    if (!mounted) return;
+    if (_paginasMovil.hasClients) _paginasMovil.jumpToPage(0);
+    setState(() => _paginaMovil = 0);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     // Con la app a la vista, los avisos los enseña ella; si no, el servicio en segundo plano.
@@ -381,7 +408,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _atajo(String tipo) {
     if (tipo == 'hablar') {
       // Vuelve a Auré y se pone a escuchar.
-      if (_paginasMovil.hasClients) _irMovil(0);
+      if (_paginasMovil.hasClients) _irMovil(ExperienciaStore.i.simplificada ? 1 : 0);
       pedirEscucha.value++;
       return;
     }
@@ -408,8 +435,52 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   Widget _conMargen(Widget hijo) => SafeArea(bottom: false, child: hijo);
 
-  /// Móvil: se pasa de Auré a la casa deslizando el dedo; la luz del centro de la barra vuelve a Auré.
   Widget _movil() {
+    if (!ExperienciaStore.i.simplificada) return _movilClasico();
+    return PopScope(
+      canPop: _paginaMovil == 0,
+      onPopInvokedWithResult: (hecho, _) {
+        if (!hecho) _irMovil(0);
+      },
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            Expanded(
+              child: PageView(
+                controller: _paginasMovil,
+                onPageChanged: (i) {
+                  Tacto.toque();
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() => _paginaMovil = i);
+                },
+                children: [
+                  _conMargen(HomeTab(home: widget.home, alVerHabitaciones: () => _irMovil(2))),
+                  _MantenerViva(
+                    child: TalkView(
+                      home: widget.home,
+                      alMenu: () => _irMovil(0),
+                      alPerfil: () => abrirPreferencias(context, widget.home),
+                    ),
+                  ),
+                  _conMargen(_CasaSimplificada(home: widget.home)),
+                ],
+              ),
+            ),
+            _BarraSimplificada(
+              home: widget.home,
+              indice: _paginaMovil,
+              alCambiar: _irMovil,
+              alAjustes: () => abrirAjustes(context, widget.home, widget.alDesconectar),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Interfaz anterior, conservada completa para poder comparar o volver atrás.
+  Widget _movilClasico() {
     return PopScope(
       canPop: _paginaMovil == 0,
       onPopInvokedWithResult: (hecho, _) {
@@ -599,6 +670,142 @@ class _MantenerVivaState extends State<_MantenerViva> with AutomaticKeepAliveCli
   Widget build(BuildContext context) {
     super.build(context);
     return widget.child;
+  }
+}
+
+class _CasaSimplificada extends StatelessWidget {
+  const _CasaSimplificada({required this.home});
+
+  final HaHome home;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 4),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AureColors.panel,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: AureColors.linea),
+              ),
+              child: TabBar(
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                indicator: BoxDecoration(color: AureColors.dorado, borderRadius: BorderRadius.circular(22)),
+                labelColor: AureColors.negro,
+                unselectedLabelColor: AureColors.gris,
+                labelStyle: sans(14, weight: FontWeight.w600),
+                tabs: [Tab(text: t('nav.habitaciones')), Tab(text: t('nav.escenas'))],
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [RoomsTab(home: home), ScenesTab(home: home)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarraSimplificada extends StatelessWidget {
+  const _BarraSimplificada({
+    required this.home,
+    required this.indice,
+    required this.alCambiar,
+    required this.alAjustes,
+  });
+
+  final HaHome home;
+  final int indice;
+  final ValueChanged<int> alCambiar;
+  final VoidCallback alAjustes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AureColors.negro,
+        border: Border(top: BorderSide(color: AureColors.linea)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 72,
+          child: Row(
+            children: [
+              _item(0, AureIcono.casa, t('nav.inicio')),
+              Expanded(
+                child: Center(
+                  child: PulsarParaHablar(
+                    home: home,
+                    label: t('nav.aure'),
+                    alTocar: () => alCambiar(1),
+                    child: Semantics(
+                      selected: indice == 1,
+                      child: const BreathingOrb(size: 58),
+                    ),
+                  ),
+                ),
+              ),
+              _item(2, AureIcono.habitaciones, t('nav.casa')),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: t('nav.ajustes'),
+                  excludeSemantics: true,
+                  child: InkResponse(
+                    onTap: alAjustes,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const AureIcon(AureIcono.ajustes, color: AureColors.grisOscuro),
+                        const SizedBox(height: 4),
+                        Text(t('nav.ajustes'), style: sans(11, color: AureColors.grisOscuro)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(int i, AureIcono icono, String texto) {
+    final activo = indice == i;
+    final color = activo ? AureColors.dorado : AureColors.grisOscuro;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: activo,
+        label: texto,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: () {
+            Tacto.toque();
+            alCambiar(i);
+          },
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AureIcon(icono, color: color, relleno: activo),
+              const SizedBox(height: 4),
+              Text(texto, style: sans(11, color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
