@@ -13,6 +13,7 @@ import '../uso.dart';
 import '../voz.dart';
 import 'agrupacion_televisores.dart';
 import 'inventario_fisico.dart';
+import 'trazabilidad.dart';
 
 /// Un aparato de la casa (luz, persiana, clima...).
 class HaEntity {
@@ -120,11 +121,31 @@ class HaHome extends ChangeNotifier {
   bool _areasListas = false;
   bool _dispositivosListos = false;
   bool _entidadesListas = false;
+  final List<AccionLocal> _acciones = [];
+  int _siguienteAccion = 0;
+
+  List<AccionLocal> get accionesRecientes => List.unmodifiable(_acciones);
+  AccionLocal? get ultimoFalloAccion {
+    for (final accion in _acciones.reversed) {
+      if (accion.resultado == ResultadoAccion.rechazada || accion.resultado == ResultadoAccion.sinConfirmacion) {
+        return accion;
+      }
+    }
+    return null;
+  }
+
+  void descartarFallosAccion() {
+    _acciones.removeWhere(
+      (a) => a.resultado == ResultadoAccion.rechazada || a.resultado == ResultadoAccion.sinConfirmacion,
+    );
+    _avisar();
+  }
 
   WebSocket? _ws;
   int _siguienteId = 0;
   final Map<int, void Function(dynamic)> _pendientes = {};
   final Map<int, Completer<dynamic>> _esperas = {};
+  final Map<int, Completer<bool?>> _esperasAccion = {};
   Timer? _reintento;
   Timer? _renovacion;
   bool _fueraDeLinea = false;
@@ -321,6 +342,10 @@ class HaHome extends ChangeNotifier {
       if (!c.isCompleted) c.complete(null);
     }
     _esperas.clear();
+    for (final c in _esperasAccion.values) {
+      if (!c.isCompleted) c.complete(null);
+    }
+    _esperasAccion.clear();
     if (_cerrado) return;
     _reintento?.cancel();
     _reintento = Timer(const Duration(seconds: 5), _abrirSocket);
@@ -336,6 +361,19 @@ class HaHome extends ChangeNotifier {
     ws.add(jsonEncode({'id': id, ...mensaje}));
     return c.future.timeout(espera, onTimeout: () {
       _esperas.remove(id);
+      return null;
+    });
+  }
+
+  Future<bool?> _pedirAccion(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) {
+    final ws = _ws;
+    if (ws == null) return Future.value(null);
+    final id = ++_siguienteId;
+    final c = Completer<bool?>();
+    _esperasAccion[id] = c;
+    ws.add(jsonEncode({'id': id, ...mensaje}));
+    return c.future.timeout(espera, onTimeout: () {
+      _esperasAccion.remove(id);
       return null;
     });
   }
@@ -374,6 +412,11 @@ class HaHome extends ChangeNotifier {
         final flujoR = _flujos[msg['id']];
         if (flujoR != null) {
           if (msg['success'] != true) flujoR({'type': 'error', 'data': msg['error']});
+          return;
+        }
+        final accionPendiente = _esperasAccion.remove(msg['id']);
+        if (accionPendiente != null) {
+          if (!accionPendiente.isCompleted) accionPendiente.complete(msg['success'] == true);
           return;
         }
         final espera = _esperas.remove(msg['id']);
@@ -764,19 +807,60 @@ class HaHome extends ChangeNotifier {
 
   // ---------- Acciones ----------
 
+  int _iniciarAccion(String dominio, String servicio, dynamic objetivo) {
+    final accion = AccionLocal(
+      id: ++_siguienteAccion,
+      fecha: DateTime.now(),
+      dominio: dominio,
+      servicio: servicio,
+      entidadId: entidadPrincipal(objetivo),
+      resultado: ResultadoAccion.pendiente,
+    );
+    _acciones.add(accion);
+    if (_acciones.length > 30) {
+      final terminado = _acciones.indexWhere((a) => a.resultado != ResultadoAccion.pendiente);
+      if (terminado >= 0) _acciones.removeAt(terminado);
+    }
+    return accion.id;
+  }
+
+  void _terminarAccion(int id, ResultadoAccion resultado, {int? codigo}) {
+    final indice = _acciones.indexWhere((a) => a.id == id);
+    if (indice < 0) return;
+    final terminada = _acciones[indice].copiar(resultado: resultado, codigoRespuesta: codigo);
+    _acciones[indice] = terminada;
+    if (resultado == ResultadoAccion.aceptada) {
+      _acciones.removeWhere(
+        (a) =>
+            a.id != id &&
+            a.entidadId == terminada.entidadId &&
+            (a.resultado == ResultadoAccion.rechazada ||
+                a.resultado == ResultadoAccion.sinConfirmacion),
+      );
+    }
+    _avisar();
+  }
+
   Future<void> service(String domain, String service, Map<String, dynamic> data) async {
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
+    final accion = _iniciarAccion(domain, service, objetivo);
     try {
-      await http
+      final respuesta = await http
           .post(
             Uri.parse('$baseUrl/api/services/$domain/$service'),
             headers: _headers,
             body: jsonEncode(data),
           )
           .timeout(const Duration(seconds: 8));
+      final aceptada = respuesta.statusCode >= 200 && respuesta.statusCode < 300;
+      _terminarAccion(
+        accion,
+        aceptada ? ResultadoAccion.aceptada : ResultadoAccion.rechazada,
+        codigo: respuesta.statusCode,
+      );
     } catch (_) {
-      // Si falla, el estado real llegará al reconectar.
+      _terminarAccion(accion, ResultadoAccion.sinConfirmacion);
     }
     if (_ws == null) await _cargarEstados();
   }
@@ -790,7 +874,18 @@ class HaHome extends ChangeNotifier {
       this.service(domain, service, data);
       return;
     }
-    _enviar({'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data});
+    final accion = _iniciarAccion(domain, service, objetivo);
+    unawaited(
+      _pedirAccion(
+        {'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data},
+        espera: const Duration(seconds: 8),
+      ).then((resultado) {
+        final estado = resultado == null
+            ? ResultadoAccion.sinConfirmacion
+            : (resultado ? ResultadoAccion.aceptada : ResultadoAccion.rechazada);
+        _terminarAccion(accion, estado);
+      }),
+    );
   }
 
   /// Mando asociado a una tarjeta concreta de televisión. Evita que, en casas
