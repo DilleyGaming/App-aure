@@ -390,7 +390,9 @@ class PermisosStore extends ChangeNotifier {
   Future<bool> _verificarIdentidad(String motivo) async {
     try {
       final auth = LocalAuthentication();
-      if (!await auth.isDeviceSupported()) return true; // sin huella ni PIN configurados
+      // Una acción sensible nunca se aprueba si el dispositivo no puede
+      // verificar a su propietario. Antes se aceptaba justo en este caso.
+      if (!await auth.isDeviceSupported()) return false;
       return await auth.authenticate(localizedReason: motivo);
     } catch (_) {
       return false;

@@ -600,6 +600,8 @@ const _textos = <String, List<String>>{
   'conectar.faltanUsuario': ['Escribe tu usuario y tu contraseña.', 'Enter your username and password.', 'أدخل اسم المستخدم وكلمة المرور.'],
   'conectar.malUsuario': ['Usuario o contraseña incorrectos.', 'Wrong username or password.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
   'conectar.mfa': ['Tu usuario tiene verificación en dos pasos: entra con un token de acceso.', 'Your account uses two-step verification: sign in with an access token.', 'حسابك يستخدم التحقق بخطوتين: ادخل برمز وصول.'],
+  'conectar.direccionInsegura': ['Usa HTTPS o una dirección local de la casa. Auré no enviará credenciales por una conexión externa sin cifrar.', 'Use HTTPS or a local home address. Auré will not send credentials over an unencrypted external connection.', 'استخدم HTTPS أو عنوانًا محليًا للمنزل. لن ترسل أوري بيانات الدخول عبر اتصال خارجي غير مشفر.'],
+  'conectar.fueraInsegura': ['La dirección para fuera de casa debe usar HTTPS.', 'The address used away from home must use HTTPS.', 'يجب أن يستخدم عنوان الوصول من خارج المنزل HTTPS.'],
   'qr.escanear': ['Escanear código QR', 'Scan QR code', 'امسح رمز QR'],
   'qr.apunta': ['Apunta al código que aparece en el otro móvil o tablet de la casa.', 'Point at the code shown on the other phone or tablet in the home.', 'وجّه الكاميرا إلى الرمز الظاهر على الهاتف أو اللوحة الأخرى في المنزل.'],
   'qr.noValido': ['Ese código no es de Auré.', 'That code is not an Auré code.', 'هذا الرمز ليس من أوري.'],

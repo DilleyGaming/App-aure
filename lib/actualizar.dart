@@ -21,6 +21,19 @@ class Actualizar {
   static const _direccion = 'https://raw.githubusercontent.com/DilleyGaming/App-aure/apk/version.json';
   static bool _avisado = false;
 
+  /// La app solo instala el APK publicado por el repositorio oficial. El
+  /// manifiesto remoto no puede enviarla a otro dominio o ruta.
+  static bool urlApkSegura(String valor) {
+    final uri = Uri.tryParse(valor);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host == 'github.com' &&
+        uri.userInfo.isEmpty &&
+        uri.path == '/DilleyGaming/App-aure/raw/apk/Aure.apk' &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+  }
+
   /// Comprueba si hay versión nueva y, si la hay, enseña el aviso (una vez por sesión).
   /// [forzar]: desde Ajustes, aunque ya se haya avisado. Devuelve 'nueva', 'ultima' o 'error'.
   static Future<String> comprobar(BuildContext context, {bool forzar = false}) async {
@@ -38,6 +51,7 @@ class Actualizar {
       final ultima = (datos['build'] as num?)?.toInt() ?? 0;
       final url = datos['url'] as String?;
       if (ultima <= actual || url == null) return 'ultima';
+      if (!urlApkSegura(url)) return 'error';
       _avisado = true;
       if (!context.mounted) return 'nueva';
       await _mostrar(context, (datos['nombre'] ?? '').toString(), url);
@@ -61,6 +75,7 @@ class Actualizar {
   /// Descarga la versión nueva dentro de la app y abre el instalador de Android.
   /// Si algo falla, se descarga con el navegador como antes.
   static void _instalar(BuildContext context, String url) {
+    if (!urlApkSegura(url)) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final progreso = ValueNotifier<int>(0);
     messenger?.showSnackBar(SnackBar(

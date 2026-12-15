@@ -14,6 +14,7 @@ import 'perfil.dart';
 import 'reposo.dart';
 import 'invitados.dart';
 import 'sesion.dart';
+import 'seguridad/politica_conexion.dart';
 import 'widget_casa.dart';
 import 'screens/home.dart';
 import 'screens/connect.dart';
@@ -177,6 +178,12 @@ class _RaizState extends State<Raiz> {
   Future<String?> _conectar(DatosConexion d) async {
     final casaUrl = Sesion.limpiar(d.casa);
     final fueraUrl = Sesion.limpiar(d.fuera);
+    final errorCasa = PoliticaConexion.validar(casaUrl);
+    if (errorCasa != null) return t('conectar.direccionInsegura');
+    if (fueraUrl.isNotEmpty) {
+      final errorFuera = PoliticaConexion.validar(fueraUrl, exterior: true);
+      if (errorFuera != null) return t('conectar.fueraInsegura');
+    }
     final direcciones = [if (casaUrl.isNotEmpty) casaUrl, if (fueraUrl.isNotEmpty) fueraUrl];
     if (direcciones.isEmpty) return t('conectar.faltan');
     final conToken = d.token.trim().isNotEmpty;

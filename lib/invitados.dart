@@ -15,6 +15,12 @@ import 'widgets/hoja.dart';
 class Invitados {
   Invitados._();
 
+  /// Las invitaciones heredadas incluyen credenciales temporales de Home
+  /// Assistant dentro del QR. Se mantienen las sesiones ya creadas hasta que
+  /// caduquen, pero no se emiten ni aceptan nuevas mientras no exista un canje
+  /// de un solo uso con permisos aplicados por el servidor.
+  static const nuevasInvitacionesHabilitadas = false;
+
   static const _almacen = FlutterSecureStorage();
 
   /// Código QR de invitado (lleva su usuario temporal; deja de valer cuando caduca).

@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 
 import '../i18n.dart';
+import '../invitados.dart';
 import '../sesion.dart';
 import '../theme.dart';
 import '../widgets/breathing_orb.dart';
@@ -102,7 +103,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
     if (texto == null || !mounted) return;
     // QR de invitado: entra directamente con su acceso temporal.
-    final invitado = Sesion.leerQrInvitado(texto);
+    final invitado = Invitados.nuevasInvitacionesHabilitadas ? Sesion.leerQrInvitado(texto) : null;
     if (invitado != null) {
       if (invitado.invitadoHasta!.isBefore(DateTime.now())) {
         setState(() => _error = t('inv.caducadoTuyo'));
