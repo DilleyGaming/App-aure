@@ -2,7 +2,8 @@ import 'dart:io';
 
 /// Política de transporte para no enviar credenciales de Home Assistant por
 /// redes externas sin cifrar. HTTP se conserva únicamente para una instalación
-/// local explícita (IP privada, loopback o nombre .local).
+/// local explícita o para el rango que usa Tailscale cuando el usuario lo indica
+/// como acceso remoto. Tailscale debe estar activo para proteger ese tráfico.
 class PoliticaConexion {
   PoliticaConexion._();
 
@@ -19,6 +20,7 @@ class PoliticaConexion {
       final b = bytes[1];
       return a == 10 ||
           a == 127 ||
+          (a == 100 && b >= 64 && b <= 127) ||
           (a == 169 && b == 254) ||
           (a == 172 && b >= 16 && b <= 31) ||
           (a == 192 && b == 168);
@@ -31,14 +33,27 @@ class PoliticaConexion {
     return false;
   }
 
+  /// Tailscale asigna IPv4 del rango compartido 100.64.0.0/10. La pertenencia
+  /// al rango no sustituye a tener Tailscale conectado en el dispositivo.
+  static bool hostTailscale(String host) {
+    final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
+    final ip = InternetAddress.tryParse(h);
+    if (ip == null || ip.type != InternetAddressType.IPv4) return false;
+    final bytes = ip.rawAddress;
+    return bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127;
+  }
+
   /// Devuelve un código de error estable o null cuando la dirección es segura.
-  /// Una dirección exterior nunca puede usar HTTP, aunque apunte a una IP privada.
+  /// Una dirección exterior solo puede usar HTTP si es una IP de Tailscale.
   static String? validar(String valor, {bool exterior = false}) {
     final uri = Uri.tryParse(valor.trim());
     if (uri == null || uri.host.isEmpty) return 'invalid';
     if (uri.userInfo.isNotEmpty) return 'credentials';
     if (uri.scheme != 'http' && uri.scheme != 'https') return 'scheme';
-    if (uri.scheme == 'http' && (exterior || !hostLocal(uri.host))) return 'insecure';
+    if (uri.scheme == 'http') {
+      if (exterior && !hostTailscale(uri.host)) return 'insecure';
+      if (!exterior && !hostLocal(uri.host)) return 'insecure';
+    }
     return null;
   }
 

@@ -17,9 +17,37 @@ void main() {
         'http://homeassistant.local:8123',
         'http://[fc00::1]:8123',
         'http://[fe80::1]:8123',
+        'http://100.77.223.66:8123',
       ]) {
         expect(PoliticaConexion.validar(url), isNull, reason: url);
       }
+    });
+
+    test('acepta HTTP exterior solo dentro del rango usado por Tailscale', () {
+      expect(
+        PoliticaConexion.validar('http://100.63.255.255:8123', exterior: true),
+        'insecure',
+      );
+      expect(
+        PoliticaConexion.validar('http://100.64.0.0:8123', exterior: true),
+        isNull,
+      );
+      expect(
+        PoliticaConexion.validar('http://100.77.223.66:8123', exterior: true),
+        isNull,
+      );
+      expect(
+        PoliticaConexion.validar('http://100.127.255.254:8123', exterior: true),
+        isNull,
+      );
+      expect(
+        PoliticaConexion.validar('http://100.127.255.255:8123', exterior: true),
+        isNull,
+      );
+      expect(
+        PoliticaConexion.validar('http://100.128.0.1:8123', exterior: true),
+        'insecure',
+      );
     });
 
     test('rechaza HTTP externo y cualquier direccion exterior HTTP', () {

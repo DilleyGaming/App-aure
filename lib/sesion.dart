@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'i18n.dart';
+import 'seguridad/politica_conexion.dart';
 
 /// Datos para conectar con la casa.
 class DatosConexion {
@@ -54,13 +55,27 @@ class Sesion {
   static const _redireccion = 'https://aure.andrelia.es/app';
   static const almacen = FlutterSecureStorage();
 
-  /// Limpia una dirección: quita espacios y la barra final, y añade http:// si falta.
+  /// Limpia una dirección y completa el puerto estándar de Home Assistant en
+  /// direcciones locales/Tailscale cuando el usuario no indicó ninguno.
   static String limpiar(String url) {
     var u = url.trim();
     if (u.isEmpty) return u;
-    if (!u.startsWith('http://') && !u.startsWith('https://')) u = 'http://$u';
+    final esquema = RegExp(r'^https?://', caseSensitive: false).firstMatch(u);
+    if (esquema == null) {
+      u = 'http://$u';
+    } else {
+      u = '${esquema.group(0)!.toLowerCase()}${u.substring(esquema.end)}';
+    }
     while (u.endsWith('/')) {
       u = u.substring(0, u.length - 1);
+    }
+    final uri = Uri.tryParse(u);
+    if (uri != null &&
+        uri.scheme == 'http' &&
+        uri.host.isNotEmpty &&
+        !uri.hasPort &&
+        PoliticaConexion.hostLocal(uri.host)) {
+      u = uri.replace(port: 8123).toString();
     }
     return u;
   }
