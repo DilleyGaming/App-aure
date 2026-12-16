@@ -474,7 +474,10 @@ class HaHome extends ChangeNotifier {
           .get(Uri.parse('$baseUrl/api/states'), headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 401) {
-        if (!reintentado && await _renovarToken()) return _cargarEstados(reintentado: true);
+        if (!reintentado && await _renovarToken()) {
+          await _cargarEstados(reintentado: true);
+          return;
+        }
         _fallo(t('error.token'));
         return;
       }

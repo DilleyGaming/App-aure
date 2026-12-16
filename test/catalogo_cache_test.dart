@@ -75,9 +75,9 @@ void main() {
       expect(ValidadorCatalogoConecta.validar(demasiados), isNull);
 
       final duplicado = catalogoValido();
-      (duplicado['servicios'] as List).add(
-        Map<String, dynamic>.from((duplicado['servicios'] as List).first as Map),
-      );
+      final serviciosDuplicados = List<dynamic>.from(duplicado['servicios'] as List);
+      serviciosDuplicados.add(Map<String, dynamic>.from(serviciosDuplicados.first as Map));
+      duplicado['servicios'] = serviciosDuplicados;
       expect(ValidadorCatalogoConecta.validar(duplicado), isNull);
     });
   });

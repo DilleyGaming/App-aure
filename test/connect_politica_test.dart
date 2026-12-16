@@ -20,7 +20,10 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text(t('conectar.boton')));
+    final boton = find.text(t('conectar.boton'));
+    await tester.ensureVisible(boton);
+    await tester.pump();
+    await tester.tap(boton);
     await tester.pump();
 
     expect(llamadas, 0);
@@ -43,7 +46,10 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text(t('conectar.boton')));
+    final boton = find.text(t('conectar.boton'));
+    await tester.ensureVisible(boton);
+    await tester.pump();
+    await tester.tap(boton);
     await tester.pump();
 
     expect(recibidos?.fuera, 'http://100.64.0.1:8123');
