@@ -142,55 +142,115 @@ class _RaizState extends State<Raiz> {
           _url = 'http://';
           _urlFuera = '';
         });
-    final url = await Sesion.direccionCasa();
-    final fuera = await Sesion.direccionFuera();
-    final direccionesGuardadas = url == null ? null : PoliticaConexion.direccionesSeguras(url, fuera ?? '');
-    final token = await _almacen.read(key: 'token');
-    final renovacion = await _almacen.read(key: 'refresh_token');
-    if (direccionesGuardadas != null) {
-      _url = direccionesGuardadas.first;
-      _urlFuera = direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '';
-      if (fuera != null && fuera.isNotEmpty && _urlFuera.isEmpty) {
-        await Sesion.guardarDirecciones(_url, '');
+    await Invitados.borrarLegacy();
+    final invitado = await Invitados.sesion();
+    if (invitado != null) {
+      if (invitado.caducada) {
+        await Invitados.cerrarSesion();
+        await PerfilStore.i.cambiarInvitado(false);
+        _errorInicial = t('inv.caducadoTuyo');
+      } else {
+        final casa = HaHome.guest(
+          invitado.issuer,
+          invitado.token,
+          expiresAt: invitado.expiresAt,
+          areas: invitado.areas,
+          scopes: invitado.scopes,
+        );
+        await casa.start();
+        if (casa.status == HaStatus.error) {
+          casa.dispose();
+          _errorInicial = casa.error;
+        } else {
+          _casa = casa;
+          _url = invitado.issuer.toString();
+          _urlFuera = '';
+          await PerfilStore.i.cambiarInvitado(true);
+        }
       }
-    } else if (url != null) {
-      _url = 'http://';
-      _urlFuera = '';
-      _errorInicial = t('conectar.direccionInsegura');
-    }
-    // Acceso de invitado: si ya ha caducado, este móvil deja de entrar en la casa.
-    final invitado = await Invitados.acceso();
-    if (invitado != null && !Invitados.nuevasInvitacionesHabilitadas) {
-      await _olvidarSesion(casaInvitada: url);
-      _errorInicial = t('inv.legacyDesactivado');
-    } else if (invitado != null && invitado.$1.isBefore(DateTime.now())) {
-      await _olvidarSesion(casaInvitada: url);
-      _errorInicial = t('inv.caducadoTuyo');
-    } else if (direccionesGuardadas != null && (token != null || renovacion != null)) {
-      final casa = HaHome(
-        direccionesGuardadas,
-        token ?? '',
-        renovar: renovacion == null ? null : (base) => Sesion.renovar(base, renovacion),
-      );
-      casa.soloAreas = invitado?.$2;
-      await casa.start();
-      _casa = casa;
-      // Casas guardadas de versiones anteriores: la actual pasa a la lista.
-      if (CasasStore.i.actual == null) {
-        await CasasStore.i.recordar(CasaGuardada(
-          id: CasaGuardada.nuevoId(),
-          nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direccionesGuardadas.first),
-          casa: direccionesGuardadas.first,
-          fuera: direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '',
-          token: token,
-          renovacion: renovacion,
-        ));
+    } else {
+      final url = await Sesion.direccionCasa();
+      final fuera = await Sesion.direccionFuera();
+      final direccionesGuardadas = url == null ? null : PoliticaConexion.direccionesSeguras(url, fuera ?? '');
+      final token = await _almacen.read(key: 'token');
+      final renovacion = await _almacen.read(key: 'refresh_token');
+      if (direccionesGuardadas != null) {
+        _url = direccionesGuardadas.first;
+        _urlFuera = direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '';
+        if (fuera != null && fuera.isNotEmpty && _urlFuera.isEmpty) {
+          await Sesion.guardarDirecciones(_url, '');
+        }
+      } else if (url != null) {
+        _url = 'http://';
+        _urlFuera = '';
+        _errorInicial = t('conectar.direccionInsegura');
+      }
+      if (direccionesGuardadas != null && (token != null || renovacion != null)) {
+        final casa = HaHome(
+          direccionesGuardadas,
+          token ?? '',
+          renovar: renovacion == null ? null : (base) => Sesion.renovar(base, renovacion),
+        );
+        await casa.start();
+        _casa = casa;
+        if (CasasStore.i.actual == null) {
+          await CasasStore.i.recordar(CasaGuardada(
+            id: CasaGuardada.nuevoId(),
+            nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direccionesGuardadas.first),
+            casa: direccionesGuardadas.first,
+            fuera: direccionesGuardadas.length > 1 ? direccionesGuardadas[1] : '',
+            token: token,
+            renovacion: renovacion,
+          ));
+        }
       }
     }
     if (mounted) setState(() => _cargando = false);
   }
 
   Future<String?> _conectar(DatosConexion d) async {
+    if (d.esInvitado) {
+      final issuer = d.guestIssuer!;
+      if (!Invitados.issuerValido(issuer)) return t('conectar.direccionInsegura');
+      if (!d.guestExpires!.isAfter(DateTime.now())) return t('inv.caducadoTuyo');
+      final sesion = SesionInvitado(
+        issuer: issuer,
+        token: d.guestToken!,
+        expiresAt: d.guestExpires!,
+        areas: d.guestAreas,
+        scopes: d.guestScopes,
+      );
+      final casa = HaHome.guest(
+        issuer,
+        sesion.token,
+        expiresAt: sesion.expiresAt,
+        areas: sesion.areas,
+        scopes: sesion.scopes,
+      );
+      await casa.start();
+      if (casa.status == HaStatus.error) {
+        final mensaje = casa.error;
+        casa.dispose();
+        return mensaje ?? t('conectar.fallo');
+      }
+      await Invitados.guardarSesion(sesion);
+      await _almacen.delete(key: 'token');
+      await _almacen.delete(key: 'refresh_token');
+      await PerfilStore.i.cambiarInvitado(true);
+      final anterior = _casa;
+      if (anterior != null) Future<void>.delayed(const Duration(milliseconds: 900), anterior.dispose);
+      if (mounted) {
+        setState(() {
+          _errorInicial = null;
+          _anadiendo = false;
+          _url = issuer.toString();
+          _urlFuera = '';
+          _casa = casa;
+          _verBienvenida = false;
+        });
+      }
+      return null;
+    }
     final casaUrl = Sesion.limpiar(d.casa);
     final fueraUrl = Sesion.limpiar(d.fuera);
     final errorCasa = PoliticaConexion.validar(casaUrl);
@@ -206,7 +266,7 @@ class _RaizState extends State<Raiz> {
 
     HaHome casa;
     String? renovacion;
-    final esInvitado = d.invitadoHasta != null;
+
     if (conToken) {
       casa = HaHome(direcciones, d.token.trim());
     } else {
@@ -226,7 +286,7 @@ class _RaizState extends State<Raiz> {
         renovar: r == null ? null : (base) => Sesion.renovar(base, r),
       );
     }
-    if (esInvitado) casa.soloAreas = d.invitadoAreas?.toSet();
+
     await casa.start();
     if (casa.status == HaStatus.error) {
       final error = casa.error;
@@ -241,22 +301,14 @@ class _RaizState extends State<Raiz> {
       await _almacen.delete(key: 'token');
       if (renovacion != null) await _almacen.write(key: 'refresh_token', value: renovacion);
     }
-    if (esInvitado) {
-      await Invitados.guardarAcceso(hasta: d.invitadoHasta!, areas: d.invitadoAreas);
-      await PerfilStore.i.cambiarInvitado(true);
-      final n = d.invitadoNombre;
-      if (n != null && n.isNotEmpty) await PerfilStore.i.cambiarApodo(n);
-    }
-    if (!esInvitado) {
-      await CasasStore.i.recordar(CasaGuardada(
-        id: CasaGuardada.nuevoId(),
-        nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direcciones.first),
-        casa: direcciones.first,
-        fuera: direcciones.length > 1 ? direcciones[1] : '',
-        token: conToken ? d.token.trim() : null,
-        renovacion: conToken ? null : renovacion,
-      ));
-    }
+    await CasasStore.i.recordar(CasaGuardada(
+      id: CasaGuardada.nuevoId(),
+      nombre: casa.nombreCasa ?? CasaGuardada.nombreDe(direcciones.first),
+      casa: direcciones.first,
+      fuera: direcciones.length > 1 ? direcciones[1] : '',
+      token: conToken ? d.token.trim() : null,
+      renovacion: conToken ? null : renovacion,
+    ));
     final vista = await _almacen.read(key: 'bienvenida_vista');
     final anterior = _casa;
     if (anterior != null) {
@@ -341,6 +393,16 @@ class _RaizState extends State<Raiz> {
   }
 
   Future<void> _desconectar() async {
+    final casa = _casa;
+    if (casa?.esInvitado == true) {
+      Reposo.i.detener();
+      setState(() => _casa = null);
+      await Invitados.cerrarSesion();
+      await PerfilStore.i.cambiarInvitado(false);
+      Future<void>.delayed(const Duration(milliseconds: 900), () => casa?.dispose());
+      await DispositivoStore.i.olvidar();
+      return;
+    }
     // Si hay más casas en este móvil, quitamos esta y abrimos la siguiente.
     final actual = CasasStore.i.activa;
     if (actual != null) await CasasStore.i.olvidar(actual);
@@ -348,7 +410,6 @@ class _RaizState extends State<Raiz> {
       await _cambiarCasa(CasasStore.i.casas.first.id);
       return;
     }
-    final casa = _casa;
     Reposo.i.detener();
     setState(() => _casa = null);
     // Esperamos a que termine la transición antes de cerrar la conexión.
@@ -357,21 +418,11 @@ class _RaizState extends State<Raiz> {
     await DispositivoStore.i.olvidar();
   }
 
-  Future<void> _olvidarSesion({String? casaInvitada}) async {
+  Future<void> _olvidarSesion() async {
     await _almacen.delete(key: 'token');
     await _almacen.delete(key: 'refresh_token');
-    if (await Invitados.acceso() != null) {
-      final direccion = casaInvitada ?? await Sesion.direccionCasa();
-      if (direccion != null) {
-        final ids = [for (final c in CasasStore.i.casas) if (c.casa == direccion) c.id];
-        for (final id in ids) {
-          await CasasStore.i.olvidar(id);
-        }
-      }
-      await Invitados.olvidarAcceso();
-      await PerfilStore.i.cambiarInvitado(false);
-      await PerfilStore.i.cambiarApodo('');
-    }
+    await Invitados.cerrarSesion();
+    await PerfilStore.i.cambiarInvitado(false);
   }
 
   @override
@@ -395,7 +446,7 @@ class _RaizState extends State<Raiz> {
           setState(() => _verBienvenida = false);
         },
       );
-    } else if (_casa != null && !DispositivoStore.i.configurado) {
+    } else if (_casa != null && !_casa!.esInvitado && !DispositivoStore.i.configurado) {
       pantalla = ModoScreen(
         key: const ValueKey('modo'),
         home: _casa!,

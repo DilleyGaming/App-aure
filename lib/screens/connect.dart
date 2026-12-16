@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../invitados.dart';
+import '../seguridad/politica_conexion.dart';
 import '../sesion.dart';
 import '../theme.dart';
 import '../widgets/breathing_orb.dart';
@@ -58,6 +59,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   bool _verFuera = false;
   bool _conectando = false;
   String? _error;
+  String? _errorFuera;
 
   @override
   void initState() {
@@ -79,9 +81,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Future<void> _conectar() async {
     if (_conectando) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    final fueraNormalizada = Sesion.limpiar(_fuera.text);
+    final errorFuera = _verFuera && fueraNormalizada.isNotEmpty
+        ? PoliticaConexion.validar(fueraNormalizada, exterior: true)
+        : null;
+    if (errorFuera == PoliticaConexion.errorHttpExteriorNoTailscale) {
+      setState(() {
+        _error = null;
+        _errorFuera = t('conectar.fueraInsegura');
+      });
+      return;
+    }
     setState(() {
       _conectando = true;
       _error = null;
+      _errorFuera = null;
     });
     final error = await widget.alConectar(DatosConexion(
       casa: _url.text,
@@ -102,23 +116,40 @@ class _ConnectScreenState extends State<ConnectScreen> {
       MaterialPageRoute(builder: (_) => const EscanearScreen()),
     );
     if (texto == null || !mounted) return;
-    // QR de invitado: entra directamente con su acceso temporal.
-    final invitado = Invitados.nuevasInvitacionesHabilitadas ? Sesion.leerQrInvitado(texto) : null;
-    if (invitado != null) {
-      if (invitado.invitadoHasta!.isBefore(DateTime.now())) {
-        setState(() => _error = t('inv.caducadoTuyo'));
-        return;
-      }
+    // Invitación v2: canje de un solo uso, sin persistir nunca el código.
+    final qrInvitado = Invitados.leerQr(texto);
+    if (qrInvitado != null) {
       setState(() {
         _conectando = true;
         _error = null;
       });
-      final error = await widget.alConectar(invitado);
+      final canje = await Invitados.canjear(qrInvitado);
+      if (!mounted) return;
+      final sesion = canje.sesion;
+      if (sesion == null) {
+        setState(() {
+          _conectando = false;
+          _error = canje.error ?? t('conectar.fallo');
+        });
+        return;
+      }
+      final error = await widget.alConectar(DatosConexion(
+        guestIssuer: sesion.issuer,
+        guestToken: sesion.token,
+        guestExpires: sesion.expiresAt,
+        guestAreas: sesion.areas,
+        guestScopes: sesion.scopes,
+      ));
       if (!mounted) return;
       setState(() {
         _conectando = false;
         _error = error;
       });
+      return;
+    }
+    if (Invitados.esQrLegacy(texto)) {
+      await Invitados.cerrarSesion();
+      if (mounted) setState(() => _error = t('inv.legacyDesactivado'));
       return;
     }
     final datos = Sesion.leerQr(texto);
@@ -134,9 +165,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
     });
   }
 
-  InputDecoration _campo(String texto, {Widget? sufijo, String? ayuda}) => InputDecoration(
+  InputDecoration _campo(String texto, {Widget? sufijo, String? ayuda, String? error}) => InputDecoration(
         labelText: texto,
         helperText: ayuda,
+        errorText: error,
         helperStyle: sans(12, color: AureColors.grisOscuro),
         labelStyle: sans(14, color: AureColors.gris),
         filled: true,
@@ -240,7 +272,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               controller: _fuera,
                               style: sans(16),
                               keyboardType: TextInputType.url,
-                              decoration: _campo(t('conectar.fuera'), ayuda: t('conectar.fueraAyuda')),
+                              onChanged: (_) {
+                                if (_errorFuera != null) setState(() => _errorFuera = null);
+                              },
+                              decoration: _campo(
+                                t('conectar.fuera'),
+                                ayuda: t('conectar.fueraAyuda'),
+                                error: _errorFuera,
+                              ),
                             ),
                           )
                         : Align(

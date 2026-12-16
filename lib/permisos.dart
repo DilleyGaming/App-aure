@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'alertas.dart';
+import 'conecta/catalogo_cache.dart';
 import 'conecta/solicitudes.dart';
 import 'ha/ha_home.dart';
 import 'i18n.dart';
@@ -118,10 +119,17 @@ class PermisosStore extends ChangeNotifier {
   /// Estado de los servicios de esta persona (lo manda Haspeer con aure_servicios).
   Map<String, String>? servicios;
 
+  /// Catálogo remoto validado. Si [origen] es `guardado`, el servidor todavía
+  /// no ha contestado en esta conexión y se conserva el último catálogo bueno.
+  CatalogoConectaValidado? catalogoConecta;
+  final CatalogoConectaStore _catalogoStore = CatalogoConectaStore();
+  String? _contextoCatalogo;
+
   /// Pide a Haspeer la lista de servicios conectados de esta persona.
   void pedirServicios() {
     final quien = _home?.usuarioNombre;
     if (quien == null) return;
+    unawaited(_cargarCatalogoGuardado());
     _home?.lanzarEvento('aure_pedir_servicios', {'persona': quien});
   }
 
@@ -172,18 +180,39 @@ class PermisosStore extends ChangeNotifier {
     pendientes.clear();
     conexiones.clear();
     servicios = null;
+    catalogoConecta = null;
+    _contextoCatalogo = null;
     pedidos.clear();
     notifyListeners();
   }
 
   void _alCambiarCasa() {
     final home = _home;
-    if (home == null || !home.esAdmin || home.status != HaStatus.connected) return;
+    if (home == null) return;
+    unawaited(_cargarCatalogoGuardado());
+    if (!home.esAdmin || home.status != HaStatus.connected) return;
     final ahora = DateTime.now();
     final ultima = _ultimaSincronizacionConecta;
     if (ultima != null && ahora.difference(ultima) < const Duration(seconds: 30)) return;
     _ultimaSincronizacionConecta = ahora;
     unawaited(SolicitudesConectaStore().sincronizar(home));
+  }
+
+  Future<void> _cargarCatalogoGuardado() async {
+    final home = _home;
+    final persona = home?.usuarioNombre;
+    if (home == null || persona == null || persona.trim().isEmpty || home.baseUrl.trim().isEmpty) return;
+    final contexto = CatalogoConectaStore.clavePara(casa: home.baseUrl, persona: persona);
+    if (_contextoCatalogo == contexto) return;
+    _contextoCatalogo = contexto;
+    final guardado = await _catalogoStore.leer(casa: home.baseUrl, persona: persona);
+    if (_home != home || _contextoCatalogo != contexto) return;
+    if (catalogoConecta?.origen == OrigenCatalogoConecta.servidor) return;
+    if (guardado != null) {
+      catalogoConecta = guardado;
+      servicios = guardado.estados;
+      notifyListeners();
+    }
   }
 
   Future<void> _instalarCuandoSeaAdmin(HaHome home) async {
@@ -294,13 +323,39 @@ class PermisosStore extends ChangeNotifier {
     }
     if (tipo == 'aure_servicios') {
       if (!paraMi) return;
-      final lista = datos['servicios'];
-      servicios = {
-        if (lista is List)
-          for (final x in lista)
-            if (x is Map) (x['nombre'] ?? '').toString(): (x['estado'] ?? '').toString(),
-      };
+      // El sobre del evento solo admite el destinatario y el documento de
+      // catálogo. También se rechazan campos desconocidos fuera del documento:
+      // no se evalúa ni se abre ninguna URL recibida aquí.
+      final anidado = datos.containsKey('catalogo');
+      final camposPermitidos = anidado
+          ? const {'persona', 'catalogo'}
+          : const {'persona', 'version', 'servicios'};
+      if (datos.keys.any((campo) => !camposPermitidos.contains(campo))) return;
+      final documento = anidado
+          ? datos['catalogo']
+          : {
+              'version': datos['version'],
+              'servicios': datos['servicios'],
+            };
+      final validado = ValidadorCatalogoConecta.validar(documento);
+      if (validado == null) return;
+      final actual = catalogoConecta;
+      if (actual != null &&
+          actual.origen == OrigenCatalogoConecta.servidor &&
+          validado.version < actual.version) return;
+      catalogoConecta = validado;
+      servicios = validado.estados;
       notifyListeners();
+      final persona = home.usuarioNombre;
+      if (persona != null) {
+        unawaited(_catalogoStore
+            .guardar(
+              casa: home.baseUrl,
+              persona: persona,
+              catalogo: validado,
+            )
+            .catchError((_) {}));
+      }
       return;
     }
     if (!home.esAdmin) return;

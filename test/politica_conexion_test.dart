@@ -26,7 +26,7 @@ void main() {
     test('acepta HTTP exterior solo dentro del rango usado por Tailscale', () {
       expect(
         PoliticaConexion.validar('http://100.63.255.255:8123', exterior: true),
-        'insecure',
+        PoliticaConexion.errorHttpExteriorNoTailscale,
       );
       expect(
         PoliticaConexion.validar('http://100.64.0.0:8123', exterior: true),
@@ -46,7 +46,7 @@ void main() {
       );
       expect(
         PoliticaConexion.validar('http://100.128.0.1:8123', exterior: true),
-        'insecure',
+        PoliticaConexion.errorHttpExteriorNoTailscale,
       );
     });
 
@@ -54,7 +54,10 @@ void main() {
       expect(PoliticaConexion.validar('http://casa.example.com'), 'insecure');
       expect(PoliticaConexion.validar('http://fcevil.example'), 'insecure');
       expect(PoliticaConexion.validar('http://fdattacker.example'), 'insecure');
-      expect(PoliticaConexion.validar('http://192.168.1.15', exterior: true), 'insecure');
+      expect(
+        PoliticaConexion.validar('http://192.168.1.15', exterior: true),
+        PoliticaConexion.errorHttpExteriorNoTailscale,
+      );
     });
 
     test('pone en cuarentena una direccion exterior guardada insegura', () {
@@ -70,8 +73,23 @@ void main() {
 
     test('rechaza credenciales y esquemas inesperados', () {
       expect(PoliticaConexion.validar('https://user:pass@casa.example.com'), 'credentials');
+      expect(
+        PoliticaConexion.validar('http://user:pass@100.77.223.66:8123', exterior: true),
+        'credentials',
+      );
       expect(PoliticaConexion.validar('ftp://casa.example.com'), 'scheme');
       expect(PoliticaConexion.validar('casa.example.com'), 'invalid');
+    });
+
+    test('respeta puertos explicitos sin ampliar los rangos permitidos', () {
+      expect(PoliticaConexion.validar('http://192.168.0.8:80'), isNull);
+      expect(PoliticaConexion.validar('https://casa.example.com:8443', exterior: true), isNull);
+      expect(PoliticaConexion.validar('http://100.64.0.0:1', exterior: true), isNull);
+      expect(PoliticaConexion.validar('http://100.127.255.255:65535', exterior: true), isNull);
+      expect(
+        PoliticaConexion.validar('http://100.128.0.0:8123', exterior: true),
+        PoliticaConexion.errorHttpExteriorNoTailscale,
+      );
     });
   });
 }

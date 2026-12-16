@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../conecta/catalogo.dart';
+import '../conecta/catalogo_cache.dart';
 import '../conecta/solicitudes.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
@@ -85,27 +86,13 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   }
 
   List<ConectorAure> get _catalogoVisible {
-    final resultado = <ConectorAure>[...catalogoAure];
-    final conocidos = <String>{
-      for (final conector in catalogoAure) normalizarBusqueda(conector.servicio ?? conector.nombre),
-    };
-    for (final nombre in (PermisosStore.i.servicios ?? const <String, String>{}).keys) {
-      final normalizado = normalizarBusqueda(nombre);
-      if (normalizado.isEmpty || conocidos.contains(normalizado)) continue;
-      resultado.add(ConectorAure(
-        id: 'servicio-${normalizado.replaceAll(' ', '-')}',
-        nombre: nombre,
-        descripcionClave: 'conecta.item.servicio',
-        categoria: CategoriaConecta.otros,
-        metodos: const [MetodoConecta.oauth],
-        etapa: EtapaConector.disponible,
-        aliases: [nombre],
-        capacidadesClaves: const ['conecta.cap.cuenta'],
-        servicio: nombre,
-      ));
-      conocidos.add(normalizado);
+    final porId = <String, ConectorAure>{for (final conector in catalogoAure) conector.id: conector};
+    // Solo se incorporan objetos producidos por el validador cerrado. El
+    // catálogo compilado permanece si no hay respuesta válida.
+    for (final conector in PermisosStore.i.catalogoConecta?.conectores ?? const <ConectorAure>[]) {
+      porId[conector.id] = conector;
     }
-    return resultado;
+    return porId.values.toList(growable: false);
   }
 
   String? _estadoServicio(ConectorAure conector) {
@@ -166,9 +153,6 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final consulta = _buscar.text;
-    final catalogo = _catalogoVisible;
-    final resultados = buscarConectores(consulta, catalogo: catalogo, categoria: _categoria);
     return Scaffold(
       backgroundColor: AureColors.negro,
       appBar: AppBar(
@@ -186,16 +170,27 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([widget.home, PermisosStore.i]),
-        builder: (context, _) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: CustomScrollView(
-              slivers: [
+        builder: (context, _) {
+          final consulta = _buscar.text;
+          final resultados = buscarConectores(
+            consulta,
+            catalogo: _catalogoVisible,
+            categoria: _categoria,
+          );
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: CustomScrollView(
+                slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
                   sliver: SliverList.list(
                     children: [
                       _cabecera(),
+                      if (_mostrarEstadoCatalogo) ...[
+                        const SizedBox(height: 12),
+                        _estadoCatalogo(),
+                      ],
                       const SizedBox(height: 22),
                       _campoBusqueda(),
                       const SizedBox(height: 16),
@@ -236,8 +231,9 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                 ),
               ],
             ),
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -281,6 +277,42 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
           ],
         ),
       );
+
+  bool get _mostrarEstadoCatalogo =>
+      widget.home.status != HaStatus.connected ||
+      PermisosStore.i.catalogoConecta?.origen == OrigenCatalogoConecta.guardado;
+
+  Widget _estadoCatalogo() {
+    final catalogo = PermisosStore.i.catalogoConecta;
+    final sinConexion = widget.home.status != HaStatus.connected;
+    final fecha = catalogo?.guardadoEn.toLocal();
+    final fechaTexto = fecha == null
+        ? null
+        : '${fecha.day.toString().padLeft(2, '0')}/${fecha.month.toString().padLeft(2, '0')}/${fecha.year} '
+            '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}';
+    final texto = catalogo == null
+        ? 'Sin conexión · mostrando el catálogo incluido en la app'
+        : '${sinConexion ? 'Sin conexión · ' : ''}Catálogo guardado${fechaTexto == null ? '' : ' · $fechaTexto'}';
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('estado_catalogo_conecta'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: aureCard(radius: 16),
+        child: Row(
+          children: [
+            Icon(
+              sinConexion ? Icons.cloud_off_outlined : Icons.inventory_2_outlined,
+              color: AureColors.dorado,
+              size: 19,
+            ),
+            const SizedBox(width: 9),
+            Expanded(child: Text(texto, style: sans(12, color: AureColors.gris))),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _campoBusqueda() => TextField(
         controller: _buscar,

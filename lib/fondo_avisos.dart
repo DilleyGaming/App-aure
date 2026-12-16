@@ -9,7 +9,19 @@ import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'seguridad/politica_conexion.dart';
 import 'sesion.dart';
+
+/// Filtra las direcciones persistidas antes de que el vigía renueve un token o
+/// abra un WebSocket. Se expone para poder probar la frontera de seguridad sin
+/// arrancar un servicio Android.
+@visibleForTesting
+List<String>? direccionesVigiaSeguras(String? casa, String? fuera) {
+  if (casa == null || casa.trim().isEmpty) return null;
+  final seguras = PoliticaConexion.direccionesSeguras(casa, fuera ?? '');
+  if (seguras == null) return null;
+  return seguras.map((d) => d.replaceAll(RegExp(r'/+$'), '')).toList();
+}
 
 /// Avisos con la app cerrada.
 ///
@@ -179,11 +191,8 @@ class _Vigia {
   Future<(List<String>, String)?> _credenciales() async {
     final casa = await _almacen.read(key: 'url');
     final fuera = await _almacen.read(key: 'url_fuera');
-    final direcciones = [
-      if (casa != null && casa.isNotEmpty) casa,
-      if (fuera != null && fuera.isNotEmpty) fuera,
-    ].map((d) => d.replaceAll(RegExp(r'/+$'), '')).toList();
-    if (direcciones.isEmpty) return null;
+    final direcciones = direccionesVigiaSeguras(casa, fuera);
+    if (direcciones == null || direcciones.isEmpty) return null;
     var token = await _almacen.read(key: 'token');
     final renovacion = await _almacen.read(key: 'refresh_token');
     if (renovacion != null && renovacion.isNotEmpty) {

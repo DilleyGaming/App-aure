@@ -7,6 +7,11 @@ import 'dart:io';
 class PoliticaConexion {
   PoliticaConexion._();
 
+  /// HTTP en el campo de acceso exterior solo es admisible para el rango de
+  /// Tailscale. Este código permite que la interfaz señale ese campo concreto
+  /// en vez de convertir el rechazo en un error de conexión genérico.
+  static const errorHttpExteriorNoTailscale = 'http_external_not_tailscale';
+
   static bool hostLocal(String host) {
     final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
     if (h == 'localhost' || h.endsWith('.local')) return true;
@@ -51,7 +56,7 @@ class PoliticaConexion {
     if (uri.userInfo.isNotEmpty) return 'credentials';
     if (uri.scheme != 'http' && uri.scheme != 'https') return 'scheme';
     if (uri.scheme == 'http') {
-      if (exterior && !hostTailscale(uri.host)) return 'insecure';
+      if (exterior && !hostTailscale(uri.host)) return errorHttpExteriorNoTailscale;
       if (!exterior && !hostLocal(uri.host)) return 'insecure';
     }
     return null;

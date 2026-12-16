@@ -78,15 +78,45 @@ class Persona {
 class HaHome extends ChangeNotifier {
   /// [direcciones]: primero la de casa y después la de fuera (si hay). Auré usa sola la que responda.
   /// [renovar]: si la sesión es con usuario y contraseña, pide un token nuevo cuando caduca.
-  HaHome(List<String> direcciones, this.token, {this.renovar})
-      : _direcciones = List<String>.of(direcciones),
-        baseUrl = direcciones.isEmpty ? '' : direcciones.first;
+  HaHome(
+    List<String> direcciones,
+    this.token, {
+    this.renovar,
+  })  : _direcciones = List<String>.of(direcciones),
+        baseUrl = direcciones.isEmpty ? '' : direcciones.first,
+        _guest = false,
+        guestExpiresAt = null,
+        guestScopes = const [],
+        _http = http.Client();
+
+  HaHome.guest(
+    Uri issuer,
+    this.token, {
+    required DateTime expiresAt,
+    required List<String> areas,
+    required List<String> scopes,
+    http.Client? httpClient,
+  })  : _direcciones = [issuer.toString()],
+        baseUrl = issuer.toString(),
+        renovar = null,
+        _guest = true,
+        guestExpiresAt = expiresAt,
+        guestScopes = List<String>.unmodifiable(scopes),
+        _http = httpClient ?? http.Client() {
+    soloAreas = areas.toSet();
+    esAdmin = false;
+  }
 
   final List<String> _direcciones;
   List<String> get direcciones => List<String>.unmodifiable(_direcciones);
   String baseUrl;
   String token;
   final Future<String?> Function(String base)? renovar;
+  final bool _guest;
+  bool get esInvitado => _guest;
+  DateTime? guestExpiresAt;
+  List<String> guestScopes;
+  final http.Client _http;
 
   static const controlables = {'light', 'switch', 'cover', 'climate', 'media_player', 'fan'};
 
@@ -153,6 +183,7 @@ class HaHome extends ChangeNotifier {
   Timer? _reintento;
   Timer? _renovacion;
   Timer? _reintentoRevocacion;
+  Timer? _guestPolling;
   bool _fueraDeLinea = false;
   bool _cerrado = false;
   String? _conversacionId;
@@ -223,6 +254,10 @@ class HaHome extends ChangeNotifier {
   // ---------- Conexión ----------
 
   Future<void> start() async {
+    if (_guest) {
+      await _startGuest();
+      return;
+    }
     if (!_normalizarDirecciones()) {
       status = HaStatus.error;
       error = t('conectar.direccionInsegura');
@@ -238,6 +273,103 @@ class HaHome extends ChangeNotifier {
     await _cargarEstados();
     await _cargarNombre();
     _abrirSocket();
+  }
+
+  Future<void> _startGuest() async {
+    final issuer = Uri.tryParse(baseUrl);
+    if (issuer == null ||
+        issuer.scheme != 'https' ||
+        issuer.host.isEmpty ||
+        issuer.userInfo.isNotEmpty ||
+        issuer.fragment.isNotEmpty ||
+        (issuer.path.isNotEmpty && issuer.path != '/') ||
+        issuer.hasQuery ||
+        !const {443, 8443, 10000}.contains(issuer.hasPort ? issuer.port : 443)) {
+      _fallo(t('conectar.direccionInsegura'));
+      return;
+    }
+    if (guestExpiresAt != null && !guestExpiresAt!.isAfter(DateTime.now())) {
+      _guestCaducado();
+      return;
+    }
+    await _cargarSesionGuest();
+    if (status == HaStatus.error) return;
+    await _cargarEstadosGuest();
+    if (status != HaStatus.error) {
+      _guestPolling = Timer.periodic(const Duration(seconds: 7), (_) => unawaited(_cargarEstadosGuest()));
+    }
+  }
+
+  Future<void> _cargarSesionGuest() async {
+    try {
+      final res = await _http
+          .get(Uri.parse('$baseUrl/v1/guest/session'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 401) return _guestCaducado();
+      if (res.statusCode != 200) return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
+      final root = jsonDecode(res.body);
+      if (root is! Map) return _fallo(t('conectar.fallo'));
+      final data = root['session'] is Map ? root['session'] as Map : root;
+      final expires = (data['expires_at'] as num?)?.toInt();
+      if (expires != null) guestExpiresAt = DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true);
+      final serverAreas = data['areas'];
+      if (serverAreas is List) soloAreas = serverAreas.map((e) => e.toString()).toSet();
+      final serverScopes = data['scopes'];
+      if (serverScopes is List) guestScopes = serverScopes.map((e) => e.toString()).toList(growable: false);
+      if (guestExpiresAt != null && !guestExpiresAt!.isAfter(DateTime.now())) _guestCaducado();
+    } catch (_) {
+      _fallo(t('error.conexion'));
+    }
+  }
+
+  Future<void> _cargarEstadosGuest() async {
+    if (_cerrado || (status == HaStatus.error && error == t('inv.caducadoTuyo'))) return;
+    try {
+      final res = await _http
+          .get(Uri.parse('$baseUrl/v1/guest/entities'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 401) return _guestCaducado();
+      if (res.statusCode != 200) return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
+      final root = jsonDecode(res.body);
+      if (root is! Map || root['entities'] is! List) return _fallo(t('conectar.fallo'));
+      final nuevas = <String, HaEntity>{};
+      final nombresArea = <String, String>{};
+      _areaDirecta.clear();
+      for (final raw in root['entities'] as List) {
+        if (raw is! Map || raw['entity_id'] is! String) continue;
+        final s = Map<String, dynamic>.from(raw);
+        final id = s['entity_id'] as String;
+        final areaId = s['area_id']?.toString();
+        final areaName = s['area_name']?.toString();
+        if (areaId != null && areaId.isNotEmpty) {
+          _areaDirecta[id] = areaId;
+          if (areaName != null && areaName.isNotEmpty) nombresArea[areaId] = areaName;
+        }
+        nuevas[id] = HaEntity(
+          id,
+          s['state']?.toString() ?? 'unknown',
+          Map<String, dynamic>.from((s['attributes'] as Map?) ?? const {}),
+        );
+      }
+      entities
+        ..clear()
+        ..addAll(nuevas);
+      areas = [for (final entry in nombresArea.entries) HaArea(entry.key, entry.value)]
+        ..sort((a, b) => a.name.compareTo(b.name));
+      _areasListas = true;
+      _dispositivosListos = true;
+      _entidadesListas = true;
+      status = HaStatus.connected;
+      error = null;
+      _avisar();
+    } catch (_) {
+      if (entities.isEmpty) _fallo(t('error.conexion'));
+    }
+  }
+
+  void _guestCaducado() {
+    _guestPolling?.cancel();
+    _fallo(t('inv.caducadoTuyo'));
   }
 
   /// Nombre de la casa en Home Assistant (Ajustes → Sistema → General).
@@ -534,7 +666,14 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_pedido'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_detalle'});
     _suscribirDetalles();
-    for (final e in const ['aure_conectar_servicio', 'aure_servicio_conectado', 'aure_servicios']) {
+    for (final e in const [
+      'aure_conectar_servicio',
+      'aure_servicio_conectado',
+      'aure_servicios',
+      'aure_guest_created',
+      'aure_guest_listed',
+      'aure_guest_revoked',
+    ]) {
       _enviar({'type': 'subscribe_events', 'event_type': e});
     }
     // Temporizadores y órdenes programadas ("en 30 minutos…"): Home Assistant avisa al terminar.
@@ -542,7 +681,6 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'auth/current_user'}, (r) {
       usuarioNombre = r['name'] as String?;
       esAdmin = r['is_admin'] == true;
-      if (esAdmin) unawaited(revocarInvitadosLegacy());
       _avisar();
     });
     _enviar({'type': 'person/list'}, (r) {
@@ -634,7 +772,9 @@ class HaHome extends ChangeNotifier {
     _reintento?.cancel();
     _renovacion?.cancel();
     _reintentoRevocacion?.cancel();
+    _guestPolling?.cancel();
     _ws?.close();
+    _http.close();
     super.dispose();
   }
 
@@ -902,6 +1042,10 @@ class HaHome extends ChangeNotifier {
   }
 
   Future<void> service(String domain, String service, Map<String, dynamic> data) async {
+    if (_guest) {
+      await _guestService(domain, service, data);
+      return;
+    }
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
     final accion = _iniciarAccion(domain, service, objetivo);
@@ -923,6 +1067,42 @@ class HaHome extends ChangeNotifier {
       _terminarAccion(accion, ResultadoAccion.sinConfirmacion);
     }
     if (_ws == null) await _cargarEstados();
+  }
+
+  Future<void> _guestService(String domain, String serviceName, Map<String, dynamic> data) async {
+    final raw = data['entity_id'];
+    final ids = raw is List ? raw.map((e) => e.toString()).toList() : (raw is String ? [raw] : <String>[]);
+    if (ids.isEmpty) return;
+    final extra = Map<String, dynamic>.from(data)..remove('entity_id');
+    for (final entityId in ids) {
+      if (!entities.containsKey(entityId)) continue;
+      Uso.i.anotar(entityId);
+      final accion = _iniciarAccion(domain, serviceName, entityId);
+      try {
+        final respuesta = await _http
+            .post(
+              Uri.parse('$baseUrl/v1/guest/actions'),
+              headers: _headers,
+              body: jsonEncode({'entity_id': entityId, 'service': serviceName, 'data': extra}),
+            )
+            .timeout(const Duration(seconds: 8));
+        if (respuesta.statusCode == 401) {
+          _terminarAccion(accion, ResultadoAccion.rechazada, codigo: 401);
+          _guestCaducado();
+          return;
+        }
+        _terminarAccion(
+          accion,
+          respuesta.statusCode >= 200 && respuesta.statusCode < 300
+              ? ResultadoAccion.aceptada
+              : ResultadoAccion.rechazada,
+          codigo: respuesta.statusCode,
+        );
+      } catch (_) {
+        _terminarAccion(accion, ResultadoAccion.sinConfirmacion);
+      }
+    }
+    await _cargarEstadosGuest();
   }
 
   /// Orden al momento: sale por la conexión que ya está abierta y no espera respuesta.
@@ -1675,97 +1855,62 @@ class HaHome extends ChangeNotifier {
     });
   }
 
-  // ---------- Invitados (usuarios de Home Assistant que caducan) ----------
+  // ---------- Invitados v2 (solo eventos autenticados de Home Assistant) ----------
 
-  static const _prefijoInvitado = 'Invitado · ';
-
-  /// Invitados creados por Auré: (id de usuario, nombre, hasta cuándo).
-  Future<List<(String, String, DateTime?)>> invitados() async {
-    final r = await _pedir({'type': 'config/auth/list'});
-    if (r is! List) return [];
-    final lista = <(String, String, DateTime?)>[];
-    for (final u in r) {
-      if (u is! Map) continue;
-      final nombre = (u['name'] ?? '').toString();
-      if (!nombre.startsWith(_prefijoInvitado)) continue;
-      final partes = nombre.substring(_prefijoInvitado.length).split(' · ');
-      final hasta = partes.length > 1 ? DateTime.tryParse(partes.last) : null;
-      lista.add((u['id'].toString(), partes.first, hasta));
-    }
-    return lista;
+  String _requestIdInvitado() {
+    final random = math.Random.secure();
+    return List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   }
 
-  /// Crea un usuario de invitado. Devuelve (usuario, contraseña) o null si falla.
-  Future<(String, String)?> crearInvitado(String nombre, DateTime hasta, {bool soloEnCasa = false}) async {
-    final fecha = hasta.toIso8601String().substring(0, 16);
-    final creado = await _pedir({
-      'type': 'config/auth/create',
-      'name': '$_prefijoInvitado$nombre · $fecha',
-      'group_ids': ['system-users'],
-      'local_only': soloEnCasa,
+  Future<Map<String, dynamic>?> _eventoInvitado(
+    String pedido,
+    String respuesta,
+    Map<String, dynamic> datos, {
+    Duration espera = const Duration(seconds: 12),
+  }) async {
+    if (_guest || !esAdmin || status != HaStatus.connected) return null;
+    final requestId = _requestIdInvitado();
+    final completer = Completer<Map<String, dynamic>?>();
+    void oyente(String tipo, Map<String, dynamic> evento) {
+      if (tipo == respuesta && evento['request_id']?.toString() == requestId && !completer.isCompleted) {
+        completer.complete(evento);
+      }
+    }
+
+    escucharEventos(oyente);
+    try {
+      final enviado = await lanzarEventoConfirmado(pedido, {'request_id': requestId, ...datos});
+      if (!enviado) return null;
+      return await completer.future.timeout(espera, onTimeout: () => null);
+    } finally {
+      dejarDeEscucharEventos(oyente);
+    }
+  }
+
+  Future<Map<String, dynamic>?> crearInvitacion({
+    required List<String> areas,
+    required List<String> scopes,
+    required int ttlSeconds,
+  }) {
+    if (areas.isEmpty || scopes.isEmpty || ttlSeconds <= 0) return Future.value(null);
+    return _eventoInvitado('aure_guest_create', 'aure_guest_created', {
+      'areas': areas,
+      'scopes': scopes,
+      'ttl_seconds': ttlSeconds,
     });
-    if (creado is! Map || creado['user'] is! Map) return null;
-    final id = (creado['user'] as Map)['id'].toString();
-    final azar = math.Random.secure();
-    const letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    String aleatorio(int n) => List.generate(n, (_) => letras[azar.nextInt(letras.length)]).join();
-    final usuario = 'invitado_${aleatorio(6).toLowerCase()}';
-    final clave = aleatorio(20);
-    final credencial = await _pedir({
-      'type': 'config/auth_provider/homeassistant/create',
-      'user_id': id,
-      'username': usuario,
-      'password': clave,
-    });
-    if (credencial == null) {
-      await borrarUsuario(id);
-      return null;
-    }
-    return (usuario, clave);
   }
 
-  Future<bool> borrarUsuario(String id) async {
-    final r = await _pedir({'type': 'config/auth/delete', 'user_id': id});
-    return r != null;
+  Future<List<Map<String, dynamic>>> listarInvitaciones() async {
+    final evento = await _eventoInvitado('aure_guest_list', 'aure_guest_listed', const {});
+    final raw = evento?['invitations'] ?? evento?['guests'] ?? evento?['items'];
+    if (raw is! List) return const [];
+    return [for (final item in raw) if (item is Map) Map<String, dynamic>.from(item)];
   }
 
-  /// Borra los invitados cuyo acceso ya ha caducado (lo hace la app del propietario).
-  Future<void> limpiarInvitados() async {
-    if (!esAdmin) return;
-    final ahora = DateTime.now();
-    for (final inv in await invitados()) {
-      final hasta = inv.$3;
-      if (hasta != null && hasta.isBefore(ahora)) await borrarUsuario(inv.$1);
-    }
-  }
-
-  /// Retirada del mecanismo antiguo: borrar el usuario revoca también todas sus
-  /// credenciales `invitado_*`. Reintenta mientras la casa o algún borrado falle.
-  Future<void> revocarInvitadosLegacy() async {
-    if (!esAdmin) return;
-    _reintentoRevocacion?.cancel();
-    final r = await _pedir({'type': 'config/auth/list'});
-    if (r is! List) {
-      _programarRevocacion();
-      return;
-    }
-    var completo = true;
-    for (final u in r) {
-      if (u is! Map) continue;
-      final nombre = (u['name'] ?? '').toString();
-      if (!nombre.startsWith(_prefijoInvitado)) continue;
-      if (!await borrarUsuario(u['id'].toString())) completo = false;
-    }
-    if (!completo) _programarRevocacion();
-  }
-
-  void _programarRevocacion() {
-    if (_cerrado) return;
-    _reintentoRevocacion?.cancel();
-    _reintentoRevocacion = Timer(
-      const Duration(seconds: 30),
-      () => unawaited(revocarInvitadosLegacy()),
-    );
+  Future<bool> revocarInvitacion(String id) async {
+    if (id.isEmpty) return false;
+    final evento = await _eventoInvitado('aure_guest_revoke', 'aure_guest_revoked', {'invitation_id': id});
+    return evento != null && evento['ok'] != false;
   }
 
   /// Palabra con la que despiertan los micrófonos de la casa ("Okay Nabu"…), o null si no hay micrófonos.

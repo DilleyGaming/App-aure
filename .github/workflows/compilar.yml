@@ -43,6 +43,11 @@ jobs:
           } > android/key.properties
       - name: Preparar el proyecto (permisos, nombre, huella, icono, widget)
         run: python3 tool/preparar.py
+      - name: Probar gateway seguro de invitados
+        shell: bash
+        run: |
+          python3 -m pip install -r server/guest_gateway/requirements.txt
+          PYTHONPATH=server python3 -m unittest discover -s server/guest_gateway/tests -v
       - run: flutter pub get
       - name: Ejecutar pruebas
         shell: bash
