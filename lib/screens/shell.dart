@@ -161,7 +161,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
               Navigator.pop(hoja);
               abrirServicios(context, home);
             }),
-          if (home.esAdmin && !invitado && !d.esPared)
+          if (Invitados.nuevasInvitacionesHabilitadas && home.esAdmin && !invitado && !d.esPared)
             opcion(Icons.badge_outlined, t('inv.titulo'), t('inv.sub'), () {
               Navigator.pop(hoja);
               abrirInvitados(context, home);

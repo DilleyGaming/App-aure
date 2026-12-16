@@ -50,6 +50,10 @@ class ResultadoCanje {
 class Invitados {
   Invitados._();
 
+  // El cliente v2 queda preparado, pero no se ofrece hasta que el gateway
+  // seguro haya sido desplegado y verificado con autorización explícita.
+  static const nuevasInvitacionesHabilitadas = false;
+
   static const _almacen = FlutterSecureStorage();
   static const _prefijo = 'guest_v2_';
   static const _clavesLegacy = {
