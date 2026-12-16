@@ -5,3 +5,7 @@ build/
 .flutter-plugins-dependencies
 *.iml
 .packages
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
