@@ -78,7 +78,7 @@ class RoomPage extends StatelessWidget {
                         child: IconButton(
                           tooltip: t('comun.cerrar'),
                           onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.arrow_back, color: AureColors.gris),
+                          icon: Icon(Icons.arrow_back, color: AureColors.gris),
                         ),
                       ),
                       Hero(

@@ -51,7 +51,7 @@ class PermisoOverlay extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.check_circle_outline, color: AureColors.dorado, size: 18),
+                                Icon(Icons.check_circle_outline, color: AureColors.dorado, size: 18),
                                 const SizedBox(width: 10),
                                 Flexible(child: Text(texto, style: sans(14))),
                               ],
@@ -301,7 +301,7 @@ class _TarjetaConexion extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.link, color: AureColors.dorado, size: 20),
+                      Icon(Icons.link, color: AureColors.dorado, size: 20),
                       const SizedBox(width: 10),
                       Expanded(child: Text(t('serv.conectarPide'), style: sans(13, color: AureColors.gris))),
                     ],
@@ -415,7 +415,7 @@ class HistorialPermisos extends StatelessWidget {
                     for (final d in st.historial)
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AureColors.linea))),
+                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AureColors.linea))),
                         child: Row(
                           children: [
                             Icon(d.aprobado ? Icons.check_circle_outline : Icons.block,

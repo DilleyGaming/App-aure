@@ -142,7 +142,7 @@ class _DialPainter extends CustomPainter {
       ..strokeWidth = 14
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     canvas.drawArc(rect, inicio, barrido * fraccion, false, Paint()
-      ..shader = const SweepGradient(
+      ..shader = SweepGradient(
         colors: [AureColors.dorado, AureColors.doradoClaro],
       ).createShader(rect)
       ..style = PaintingStyle.stroke

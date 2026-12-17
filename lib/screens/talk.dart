@@ -524,7 +524,7 @@ class _TalkViewState extends State<TalkView> {
             IconButton(
               tooltip: t('nav.funciones'),
               onPressed: widget.alMenu,
-              icon: const Icon(Icons.grid_view_rounded, color: AureColors.crema),
+              icon: Icon(Icons.grid_view_rounded, color: AureColors.crema),
             )
           else
             const SizedBox(width: 48),
@@ -532,7 +532,7 @@ class _TalkViewState extends State<TalkView> {
             IconButton(
               tooltip: t('talk.historial'),
               onPressed: _abrirHistorial,
-              icon: const Icon(Icons.history, color: AureColors.gris),
+              icon: Icon(Icons.history, color: AureColors.gris),
             ),
           const Spacer(),
           aureLogo(size: 22),
@@ -543,7 +543,7 @@ class _TalkViewState extends State<TalkView> {
             IconButton(
               tooltip: t('compra.titulo'),
               onPressed: () => abrirListaCompra(context, widget.home),
-              icon: const Icon(Icons.shopping_basket_outlined, color: AureColors.gris),
+              icon: Icon(Icons.shopping_basket_outlined, color: AureColors.gris),
             )
           else if (_historial.isNotEmpty)
             const SizedBox(width: 48),
@@ -551,7 +551,7 @@ class _TalkViewState extends State<TalkView> {
             IconButton(
               tooltip: t('comun.cerrar'),
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close, color: AureColors.gris),
+              icon: Icon(Icons.close, color: AureColors.gris),
             )
           else if (widget.alPerfil != null)
             Padding(
@@ -652,7 +652,7 @@ class _TalkViewState extends State<TalkView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.article_outlined, color: AureColors.dorado, size: 18),
+                      Icon(Icons.article_outlined, color: AureColors.dorado, size: 18),
                       const SizedBox(width: 10),
                       Text(t('talk.verCompleto'), style: sans(14, color: AureColors.dorado)),
                     ],
@@ -714,7 +714,7 @@ class _TalkViewState extends State<TalkView> {
                               margin: const EdgeInsetsDirectional.only(top: 10, end: 12),
                               width: 7,
                               height: 7,
-                              decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
                             ),
                             Expanded(child: Text(m.$1, style: serif(20, height: 1.45))),
                           ],
@@ -823,11 +823,11 @@ class _TalkViewState extends State<TalkView> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 17),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
-                      borderSide: const BorderSide(color: AureColors.linea),
+                      borderSide: BorderSide(color: AureColors.linea),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
-                      borderSide: const BorderSide(color: AureColors.dorado),
+                      borderSide: BorderSide(color: AureColors.dorado),
                     ),
                   ),
                 ),

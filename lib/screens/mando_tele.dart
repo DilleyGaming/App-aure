@@ -137,8 +137,8 @@ class _MandoTeleState extends State<MandoTele> {
           decoration: InputDecoration(
             hintText: t('mando.escribirHint'),
             hintStyle: sans(16, color: AureColors.grisOscuro),
-            enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AureColors.linea)),
-            focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AureColors.dorado)),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AureColors.linea)),
+            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AureColors.dorado)),
           ),
         ),
         actions: [
@@ -167,7 +167,7 @@ class _MandoTeleState extends State<MandoTele> {
       barrierColor: Colors.black54,
       builder: (hoja) => Container(
         padding: const EdgeInsets.fromLTRB(36, 14, 36, 34),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AureColors.panel,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           border: Border(top: BorderSide(color: AureColors.linea)),
@@ -219,7 +219,7 @@ class _MandoTeleState extends State<MandoTele> {
     return Scaffold(
       backgroundColor: AureColors.negro,
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(0, -0.35),
             radius: 1.15,
@@ -255,7 +255,7 @@ class _MandoTeleState extends State<MandoTele> {
                         children: [
                           IconButton(
                             onPressed: () => Navigator.of(context).maybePop(),
-                            icon: const Icon(Icons.keyboard_arrow_down, color: AureColors.gris, size: 30),
+                            icon: Icon(Icons.keyboard_arrow_down, color: AureColors.gris, size: 30),
                           ),
                           const Spacer(),
                           _Encendido(encendida: encendida, alPulsar: () => _encenderApagar(mando)),

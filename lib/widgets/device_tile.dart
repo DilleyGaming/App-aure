@@ -336,8 +336,8 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
                 child: Container(
                   width: 44,
                   height: 44,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.panelAlto),
-                  child: const Icon(Icons.settings_remote_outlined, color: AureColors.dorado),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: AureColors.panelAlto),
+                  child: Icon(Icons.settings_remote_outlined, color: AureColors.dorado),
                 ),
               ),
               const SizedBox(width: 8),
@@ -361,7 +361,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
         if (e.attributes.containsKey('volume_level'))
           Row(
             children: [
-              const Icon(Icons.volume_down, size: 18, color: AureColors.grisOscuro),
+              Icon(Icons.volume_down, size: 18, color: AureColors.grisOscuro),
               Expanded(
                 child: Slider(
                   value: volumen.clamp(0.0, 1.0),
@@ -375,7 +375,7 @@ class _DeviceTileState extends State<DeviceTile> with SingleTickerProviderStateM
                   },
                 ),
               ),
-              const Icon(Icons.volume_up, size: 18, color: AureColors.grisOscuro),
+              Icon(Icons.volume_up, size: 18, color: AureColors.grisOscuro),
             ],
           ),
       ],

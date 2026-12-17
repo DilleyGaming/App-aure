@@ -85,8 +85,12 @@ class Decision {
   final DateTime cuando;
   final bool automatico;
 
-  Map<String, dynamic> toJson() =>
-      {'t': titulo, 'a': aprobado, 'c': cuando.toIso8601String(), 'auto': automatico};
+  Map<String, dynamic> toJson() => {
+        't': titulo,
+        'a': aprobado,
+        'c': cuando.toIso8601String(),
+        'auto': automatico
+      };
 
   factory Decision.fromJson(Map<String, dynamic> j) => Decision(
         (j['t'] ?? '').toString(),
@@ -98,9 +102,10 @@ class Decision {
 
 /// Gestiona las peticiones de permiso: las recibe, las muestra y envía la respuesta.
 class PermisosStore extends ChangeNotifier {
-  PermisosStore._();
+  PermisosStore({CatalogoConectaStore? catalogoStore})
+      : _catalogoStore = catalogoStore ?? CatalogoConectaStore();
 
-  static final PermisosStore i = PermisosStore._();
+  static final PermisosStore i = PermisosStore();
   static const _almacen = FlutterSecureStorage();
 
   HaHome? _home;
@@ -122,8 +127,9 @@ class PermisosStore extends ChangeNotifier {
   /// Catálogo remoto validado. Si [origen] es `guardado`, el servidor todavía
   /// no ha contestado en esta conexión y se conserva el último catálogo bueno.
   CatalogoConectaValidado? catalogoConecta;
-  final CatalogoConectaStore _catalogoStore = CatalogoConectaStore();
+  final CatalogoConectaStore _catalogoStore;
   String? _contextoCatalogo;
+  final Map<String, _ConexionPendiente> _conexionesPendientes = {};
 
   /// Pide a Haspeer la lista de servicios conectados de esta persona.
   void pedirServicios() {
@@ -133,16 +139,36 @@ class PermisosStore extends ChangeNotifier {
     _home?.lanzarEvento('aure_pedir_servicios', {'persona': quien});
   }
 
-  void pedirConexion(String servicio) {
+  /// Pide una URL OAuth y espera la respuesta de esta persona y servicio.
+  Future<Conexion> pedirConexion(
+    String servicio, {
+    Duration espera = const Duration(seconds: 12),
+  }) {
     final quien = _home?.usuarioNombre;
-    if (quien == null) return;
-    _home?.lanzarEvento('aure_pedir_conexion', {'persona': quien, 'servicio': servicio});
+    if (quien == null || servicio.trim().isEmpty) {
+      return Future<Conexion>.error(const ConexionNoDisponible());
+    }
+    final clave = _claveServicio(servicio);
+    final existente = _conexionesPendientes[clave];
+    if (existente != null) return existente.completer.future;
+    final completer = Completer<Conexion>();
+    final timer = Timer(espera, () {
+      final pendiente = _conexionesPendientes.remove(clave);
+      if (pendiente != null && !pendiente.completer.isCompleted) {
+        pendiente.completer.completeError(ConexionTiempoAgotado(servicio));
+      }
+    });
+    _conexionesPendientes[clave] = _ConexionPendiente(completer, timer);
+    _home?.lanzarEvento(
+        'aure_pedir_conexion', {'persona': quien, 'servicio': servicio});
+    return completer.future;
   }
 
   void desconectarServicio(String servicio) {
     final quien = _home?.usuarioNombre;
     if (quien == null) return;
-    _home?.lanzarEvento('aure_desconectar_servicio', {'persona': quien, 'servicio': servicio});
+    _home?.lanzarEvento(
+        'aure_desconectar_servicio', {'persona': quien, 'servicio': servicio});
   }
 
   void descartarConexion(Conexion c) {
@@ -155,6 +181,7 @@ class PermisosStore extends ChangeNotifier {
     _quitarAviso?.cancel();
     _quitarAviso = Timer(const Duration(seconds: 5), () => aviso.value = null);
   }
+
   List<Decision> historial = [];
   Set<String> siempre = {};
   Timer? _limpieza;
@@ -165,7 +192,8 @@ class PermisosStore extends ChangeNotifier {
     home.escucharEventos(_alEvento);
     home.addListener(_alCambiarCasa);
     await _cargar();
-    _limpieza = Timer.periodic(const Duration(seconds: 15), (_) => _quitarCaducados());
+    _limpieza =
+        Timer.periodic(const Duration(seconds: 15), (_) => _quitarCaducados());
     // El propietario instala en Home Assistant los scripts que piden el permiso.
     unawaited(_instalarCuandoSeaAdmin(home));
     _alCambiarCasa();
@@ -182,6 +210,7 @@ class PermisosStore extends ChangeNotifier {
     servicios = null;
     catalogoConecta = null;
     _contextoCatalogo = null;
+    _cancelarConexionesPendientes(const ConexionNoDisponible());
     pedidos.clear();
     notifyListeners();
   }
@@ -193,7 +222,8 @@ class PermisosStore extends ChangeNotifier {
     if (!home.esAdmin || home.status != HaStatus.connected) return;
     final ahora = DateTime.now();
     final ultima = _ultimaSincronizacionConecta;
-    if (ultima != null && ahora.difference(ultima) < const Duration(seconds: 30)) return;
+    if (ultima != null &&
+        ahora.difference(ultima) < const Duration(seconds: 30)) return;
     _ultimaSincronizacionConecta = ahora;
     unawaited(SolicitudesConectaStore().sincronizar(home));
   }
@@ -201,11 +231,16 @@ class PermisosStore extends ChangeNotifier {
   Future<void> _cargarCatalogoGuardado() async {
     final home = _home;
     final persona = home?.usuarioNombre;
-    if (home == null || persona == null || persona.trim().isEmpty || home.baseUrl.trim().isEmpty) return;
-    final contexto = CatalogoConectaStore.clavePara(casa: home.baseUrl, persona: persona);
+    if (home == null ||
+        persona == null ||
+        persona.trim().isEmpty ||
+        home.baseUrl.trim().isEmpty) return;
+    final contexto =
+        CatalogoConectaStore.clavePara(casa: home.baseUrl, persona: persona);
     if (_contextoCatalogo == contexto) return;
     _contextoCatalogo = contexto;
-    final guardado = await _catalogoStore.leer(casa: home.baseUrl, persona: persona);
+    final guardado =
+        await _catalogoStore.leer(casa: home.baseUrl, persona: persona);
     if (_home != home || _contextoCatalogo != contexto) return;
     if (catalogoConecta?.origen == OrigenCatalogoConecta.servidor) return;
     if (guardado != null) {
@@ -222,20 +257,31 @@ class PermisosStore extends ChangeNotifier {
     }
     if (!home.esAdmin) return;
     // Ayudantes donde viven los límites y el gasto del mes (se editan desde Servicios).
-    for (final (nombre, id) in const [('Auré límites', 'aure_limites'), ('Auré gasto mes', 'aure_gasto_mes')]) {
+    for (final (nombre, id) in const [
+      ('Auré límites', 'aure_limites'),
+      ('Auré gasto mes', 'aure_gasto_mes')
+    ]) {
       if (!home.entities.containsKey('input_text.$id')) {
         try {
-          await home.pedirWs({'type': 'input_text/create', 'name': nombre, 'max': 255, 'min': 0, 'icon': 'mdi:cash-lock'});
+          await home.pedirWs({
+            'type': 'input_text/create',
+            'name': nombre,
+            'max': 255,
+            'min': 0,
+            'icon': 'mdi:cash-lock'
+          });
         } catch (_) {}
       }
     }
     // El script se reinstala si es de una versión anterior.
     final actual = await home.leerScript('aure_pedir_permiso');
-    if (actual == null || !(actual['description']?.toString() ?? '').contains(_versionScript)) {
+    if (actual == null ||
+        !(actual['description']?.toString() ?? '').contains(_versionScript)) {
       await home.guardarScript('aure_pedir_permiso', scriptPedirPermiso());
     }
     if (!await home.existeAutomatizacion('aure_pedidos_en_casa')) {
-      await home.guardarAutomatizacion('aure_pedidos_en_casa', _automatizacionPedidos);
+      await home.guardarAutomatizacion(
+          'aure_pedidos_en_casa', _automatizacionPedidos);
     }
     // Arreglos en las automatizaciones de la casa que trae esta versión.
     await migrarCasa(home);
@@ -247,7 +293,8 @@ class PermisosStore extends ChangeNotifier {
   Limites get limites {
     final s = _home?.entities['input_text.aure_limites']?.state ?? '';
     try {
-      if (s.startsWith('{')) return Limites.desde(jsonDecode(s) as Map<String, dynamic>);
+      if (s.startsWith('{'))
+        return Limites.desde(jsonDecode(s) as Map<String, dynamic>);
     } catch (_) {}
     return Limites();
   }
@@ -279,14 +326,18 @@ class PermisosStore extends ChangeNotifier {
     try {
       final r = await home.pedirWs({
         'type': 'logbook/get_events',
-        'start_time': DateTime.now().subtract(const Duration(days: 60)).toUtc().toIso8601String(),
+        'start_time': DateTime.now()
+            .subtract(const Duration(days: 60))
+            .toUtc()
+            .toIso8601String(),
         'entity_ids': ['script.aure_pedir_permiso'],
       });
       final lista = r is List ? r : const [];
       final gastos = <Gasto>[];
       for (final e in lista) {
         if (e is! Map) continue;
-        final g = Gasto.desdeRegistro(e['message']?.toString() ?? '', e['when']);
+        final g =
+            Gasto.desdeRegistro(e['message']?.toString() ?? '', e['when']);
         if (g != null) gastos.add(g);
       }
       gastos.sort((a, b) => b.cuando.compareTo(a.cuando));
@@ -300,13 +351,29 @@ class PermisosStore extends ChangeNotifier {
     final home = _home;
     if (home == null) return;
     // Conexión de servicios: va a la persona concreta (aunque no sea la propietaria).
-    final paraMi = (datos['persona'] ?? '').toString().isEmpty || datos['persona'].toString() == home.usuarioNombre;
+    final destinatario =
+        (datos['persona'] ?? '').toString().trim().toLowerCase();
+    final usuario = (home.usuarioNombre ?? '').trim().toLowerCase();
+    final paraMi = destinatario.isNotEmpty &&
+        usuario.isNotEmpty &&
+        destinatario == usuario;
     if (tipo == 'aure_conectar_servicio') {
       if (!paraMi) return;
       final c = Conexion.desde(datos);
-      if (c.uriSegura == null || c.expira.isBefore(DateTime.now())) return;
+      final pendiente =
+          _conexionesPendientes.remove(_claveServicio(c.servicio));
+      pendiente?.timer.cancel();
+      if (c.uriSegura == null || c.expira.isBefore(DateTime.now())) {
+        if (pendiente != null && !pendiente.completer.isCompleted) {
+          pendiente.completer.completeError(ConexionUrlInvalida(c.servicio));
+        }
+        return;
+      }
       conexiones.removeWhere((x) => x.id == c.id || x.servicio == c.servicio);
       conexiones.add(c);
+      if (pendiente != null && !pendiente.completer.isCompleted) {
+        pendiente.completer.complete(c);
+      }
       notifyListeners();
       Alertas.notificar(t('serv.conectarNotif', {'s': c.servicio}), c.motivo);
       return;
@@ -314,9 +381,11 @@ class PermisosStore extends ChangeNotifier {
     if (tipo == 'aure_servicio_conectado') {
       if (!paraMi) return;
       final servicio = (datos['servicio'] ?? '').toString();
-      conexiones.removeWhere((x) => x.id == datos['id']?.toString() || x.servicio == servicio);
+      conexiones.removeWhere(
+          (x) => x.id == datos['id']?.toString() || x.servicio == servicio);
       final ok = datos['ok'] == true || datos['ok'].toString() == 'true';
-      _avisoBreve(t(ok ? 'serv.conectadoOk' : 'serv.conectadoMal', {'s': servicio}));
+      _avisoBreve(
+          t(ok ? 'serv.conectadoOk' : 'serv.conectadoMal', {'s': servicio}));
       pedirServicios();
       notifyListeners();
       return;
@@ -361,7 +430,8 @@ class PermisosStore extends ChangeNotifier {
     if (!home.esAdmin) return;
     if (tipo == 'aure_permiso_solicitado') {
       final p = Permiso.desde(datos);
-      if (p.expira.isBefore(DateTime.now()) || pendientes.any((x) => x.id == p.id)) return;
+      if (p.expira.isBefore(DateTime.now()) ||
+          pendientes.any((x) => x.id == p.id)) return;
       // "Permitir siempre" (nunca para acciones seguras).
       if (!p.seguro && p.clave.isNotEmpty && siempre.contains(p.clave)) {
         _enviar(p, true, automatico: true);
@@ -373,18 +443,24 @@ class PermisosStore extends ChangeNotifier {
     } else if (tipo == 'aure_permiso_respuesta') {
       // Respondida en otro dispositivo: quitamos la tarjeta aquí también y decimos quién fue.
       final antes = pendientes.length;
-      final cual = pendientes.where((x) => x.id == datos['id'].toString()).firstOrNull;
+      final cual =
+          pendientes.where((x) => x.id == datos['id'].toString()).firstOrNull;
       pendientes.removeWhere((x) => x.id == datos['id'].toString());
       if (pendientes.length != antes) {
         notifyListeners();
         final quien = (datos['quien'] ?? '').toString();
-        final aprobado = datos['aprobado'] == true || datos['aprobado'].toString() == 'true';
+        final aprobado =
+            datos['aprobado'] == true || datos['aprobado'].toString() == 'true';
         if (cual != null && quien.isNotEmpty && quien != home.usuarioNombre) {
-          _avisoBreve(t(aprobado ? 'serv.confirmadoPor' : 'serv.canceladoPor', {'q': quien}));
+          _avisoBreve(t(aprobado ? 'serv.confirmadoPor' : 'serv.canceladoPor',
+              {'q': quien}));
         }
       }
     } else if (tipo == 'aure_permiso_auto') {
-      _avisoBreve(t('serv.autoAprobado', {'t': (datos['titulo'] ?? '').toString(), 'i': (datos['importe'] ?? '').toString()}));
+      _avisoBreve(t('serv.autoAprobado', {
+        't': (datos['titulo'] ?? '').toString(),
+        'i': (datos['importe'] ?? '').toString()
+      }));
     } else if (tipo == 'aure_pedido') {
       final p = Pedido.desde(datos);
       if (p.id.isEmpty) return;
@@ -394,6 +470,19 @@ class PermisosStore extends ChangeNotifier {
         pedidos[p.id] = p;
       }
       notifyListeners();
+    }
+  }
+
+  static String _claveServicio(String servicio) =>
+      servicio.trim().toLowerCase();
+
+  void _cancelarConexionesPendientes(Object error) {
+    final pendientes = _conexionesPendientes.values.toList(growable: false);
+    _conexionesPendientes.clear();
+    for (final pendiente in pendientes) {
+      pendiente.timer.cancel();
+      if (!pendiente.completer.isCompleted)
+        pendiente.completer.completeError(error);
     }
   }
 
@@ -408,21 +497,25 @@ class PermisosStore extends ChangeNotifier {
 
   /// Responde a una petición. Si es segura y se aprueba, pide huella / Face ID / PIN.
   /// [modificar]: no se aprueba todavía; Auré pregunta qué cambiar.
-  Future<bool> responder(Permiso p, bool aprobado, {bool recordar = false, bool modificar = false}) async {
-    if (aprobado && p.seguro && !await _verificarIdentidad(p.titulo)) return false;
+  Future<bool> responder(Permiso p, bool aprobado,
+      {bool recordar = false, bool modificar = false}) async {
+    if (aprobado && p.seguro && !await _verificarIdentidad(p.titulo))
+      return false;
     if (modificar) {
       _enviar(p, false, modificar: true);
       return true;
     }
     if (aprobado && recordar && !p.seguro && p.clave.isNotEmpty) {
       siempre.add(p.clave);
-      await _almacen.write(key: 'permisos_siempre', value: jsonEncode(siempre.toList()));
+      await _almacen.write(
+          key: 'permisos_siempre', value: jsonEncode(siempre.toList()));
     }
     _enviar(p, aprobado);
     return true;
   }
 
-  void _enviar(Permiso p, bool aprobado, {bool automatico = false, bool modificar = false}) {
+  void _enviar(Permiso p, bool aprobado,
+      {bool automatico = false, bool modificar = false}) {
     _home?.lanzarEvento('aure_permiso_respuesta', {
       'id': p.id,
       'aprobado': aprobado,
@@ -430,10 +523,13 @@ class PermisosStore extends ChangeNotifier {
       'quien': _home?.usuarioNombre ?? '',
     });
     pendientes.removeWhere((x) => x.id == p.id);
-    historial.insert(0, Decision(p.titulo, aprobado, DateTime.now(), automatico: automatico));
+    historial.insert(0,
+        Decision(p.titulo, aprobado, DateTime.now(), automatico: automatico));
     if (historial.length > 50) historial = historial.sublist(0, 50);
     notifyListeners();
-    unawaited(_almacen.write(key: 'permisos_historial', value: jsonEncode(historial.map((d) => d.toJson()).toList())));
+    unawaited(_almacen.write(
+        key: 'permisos_historial',
+        value: jsonEncode(historial.map((d) => d.toJson()).toList())));
   }
 
   Future<void> olvidarPermitidos() async {
@@ -458,17 +554,25 @@ class PermisosStore extends ChangeNotifier {
     try {
       final h = await _almacen.read(key: 'permisos_historial');
       if (h != null) {
-        historial = (jsonDecode(h) as List).map((e) => Decision.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+        historial = (jsonDecode(h) as List)
+            .map((e) => Decision.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
       }
       final s = await _almacen.read(key: 'permisos_siempre');
-      if (s != null) siempre = (jsonDecode(s) as List).map((e) => e.toString()).toSet();
+      if (s != null)
+        siempre = (jsonDecode(s) as List).map((e) => e.toString()).toSet();
     } catch (_) {}
   }
 }
 
 /// Haspeer pide a esta persona que conecte un servicio (inicia sesión en la web oficial).
 class Conexion {
-  Conexion({required this.id, required this.servicio, required this.url, this.motivo = '', DateTime? expira})
+  Conexion(
+      {required this.id,
+      required this.servicio,
+      required this.url,
+      this.motivo = '',
+      DateTime? expira})
       : expira = expira ?? DateTime.now().add(const Duration(minutes: 15));
 
   final String id;
@@ -480,7 +584,12 @@ class Conexion {
   /// Solo se aceptan destinos HTTPS sin credenciales embebidas.
   Uri? get uriSegura {
     final uri = Uri.tryParse(url);
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) return null;
+    if (servicio.trim().toLowerCase() == 'spotify' &&
+        uri.host.toLowerCase() != 'accounts.spotify.com') return null;
     return uri;
   }
 
@@ -493,6 +602,30 @@ class Conexion {
         motivo: (d['motivo'] ?? '').toString(),
         expira: DateTime.tryParse((d['expira'] ?? '').toString())?.toLocal(),
       );
+}
+
+class _ConexionPendiente {
+  _ConexionPendiente(this.completer, this.timer);
+  final Completer<Conexion> completer;
+  final Timer timer;
+}
+
+sealed class ErrorConexion implements Exception {
+  const ErrorConexion();
+}
+
+class ConexionTiempoAgotado extends ErrorConexion {
+  const ConexionTiempoAgotado(this.servicio);
+  final String servicio;
+}
+
+class ConexionUrlInvalida extends ErrorConexion {
+  const ConexionUrlInvalida(this.servicio);
+  final String servicio;
+}
+
+class ConexionNoDisponible extends ErrorConexion {
+  const ConexionNoDisponible();
 }
 
 /// Un pedido en marcha (viaje, comida, compra) que va contando Haspeer.
@@ -519,7 +652,12 @@ class Pedido {
   /// "3 min", "21:40"…
   final String llegada;
 
-  bool get terminado => const {'entregado', 'finalizado', 'cancelado', 'completado'}.contains(estado);
+  bool get terminado => const {
+        'entregado',
+        'finalizado',
+        'cancelado',
+        'completado'
+      }.contains(estado);
 
   factory Pedido.desde(Map<String, dynamic> d) => Pedido(
         id: (d['id'] ?? '').toString(),
@@ -534,9 +672,14 @@ class Pedido {
 
 /// Límites de gasto: por debajo, se aprueba solo; categorías prohibidas, nunca.
 class Limites {
-  Limites({Map<String, double>? porCategoria, this.mes = 0, Set<String>? prohibidas})
-      : porCategoria = porCategoria ?? {'comida': 25, 'transporte': 40, 'supermercado': 0, 'compras': 0},
-        prohibidas = prohibidas ?? {'alcohol', 'tabaco', 'apuestas', 'medicamentos'};
+  Limites(
+      {Map<String, double>? porCategoria,
+      this.mes = 0,
+      Set<String>? prohibidas})
+      : porCategoria = porCategoria ??
+            {'comida': 25, 'transporte': 40, 'supermercado': 0, 'compras': 0},
+        prohibidas =
+            prohibidas ?? {'alcohol', 'tabaco', 'apuestas', 'medicamentos'};
 
   final Map<String, double> porCategoria;
 
@@ -544,14 +687,28 @@ class Limites {
   double mes;
   final Set<String> prohibidas;
 
-  static const categorias = ['transporte', 'comida', 'supermercado', 'compras', 'otros'];
-  static const sensibles = ['alcohol', 'tabaco', 'apuestas', 'medicamentos', 'armas'];
+  static const categorias = [
+    'transporte',
+    'comida',
+    'supermercado',
+    'compras',
+    'otros'
+  ];
+  static const sensibles = [
+    'alcohol',
+    'tabaco',
+    'apuestas',
+    'medicamentos',
+    'armas'
+  ];
 
   factory Limites.desde(Map<String, dynamic> j) => Limites(
         porCategoria: ((j['limites'] as Map?) ?? const {})
             .map((k, v) => MapEntry(k.toString(), (v as num).toDouble())),
         mes: (j['mes'] as num?)?.toDouble() ?? 0,
-        prohibidas: ((j['prohibidas'] as List?) ?? const []).map((e) => e.toString()).toSet(),
+        prohibidas: ((j['prohibidas'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toSet(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -563,7 +720,8 @@ class Limites {
 
 /// Una línea del historial de gastos.
 class Gasto {
-  Gasto(this.aprobado, this.euros, this.categoria, this.titulo, this.quien, this.cuando);
+  Gasto(this.aprobado, this.euros, this.categoria, this.titulo, this.quien,
+      this.cuando);
 
   final bool aprobado;
   final double euros;
@@ -574,43 +732,58 @@ class Gasto {
 
   /// Lee "✓ 18.40 € · transporte · Cabify al aeropuerto · Dani".
   static Gasto? desdeRegistro(String m, dynamic cuando) {
-    final r = RegExp(r'^([✓✗]) ([\d.]+) € · ([^·]+) · (.+?)(?: · ([^·]+))?$').firstMatch(m.trim());
+    final r = RegExp(r'^([✓✗]) ([\d.]+) € · ([^·]+) · (.+?)(?: · ([^·]+))?$')
+        .firstMatch(m.trim());
     if (r == null) return null;
     DateTime fecha;
     if (cuando is num) {
       fecha = DateTime.fromMillisecondsSinceEpoch((cuando * 1000).round());
     } else {
-      fecha = DateTime.tryParse(cuando?.toString() ?? '')?.toLocal() ?? DateTime.now();
+      fecha = DateTime.tryParse(cuando?.toString() ?? '')?.toLocal() ??
+          DateTime.now();
     }
-    return Gasto(r.group(1) == '✓', double.tryParse(r.group(2)!) ?? 0, r.group(3)!.trim(), r.group(4)!.trim(),
-        (r.group(5) ?? '').trim(), fecha);
+    return Gasto(
+        r.group(1) == '✓',
+        double.tryParse(r.group(2)!) ?? 0,
+        r.group(3)!.trim(),
+        r.group(4)!.trim(),
+        (r.group(5) ?? '').trim(),
+        fecha);
   }
 }
 
 const _versionScript = '[v2]';
 
 /// Final común de cada camino del script: apuntar el gasto, dejarlo en el registro y responder.
-List<Map<String, dynamic>> _finalScript(String aprobado, String quien, String motivo) => [
+List<Map<String, dynamic>> _finalScript(
+        String aprobado, String quien, String motivo) =>
+    [
       {
         'variables': {
           'resultado': {
             'aprobado': aprobado,
             'quien': quien,
             'motivo': motivo,
-            'modificar': "{{ wait.trigger.event.data.modificar | default(false) if wait is defined and wait.trigger is not none else false }}",
+            'modificar':
+                "{{ wait.trigger.event.data.modificar | default(false) if wait is defined and wait.trigger is not none else false }}",
           },
         },
       },
       {
         'if': [
-          {'condition': 'template', 'value_template': '{{ resultado.aprobado | bool and euros | float(0) > 0 }}'},
+          {
+            'condition': 'template',
+            'value_template':
+                '{{ resultado.aprobado | bool and euros | float(0) > 0 }}'
+          },
         ],
         'then': [
           {
             'action': 'input_text.set_value',
             'target': {'entity_id': 'input_text.aure_gasto_mes'},
             'data': {
-              'value': "{\"mes\": \"{{ now().strftime('%Y-%m') }}\", \"total\": {{ (gasto | float(0) + euros | float(0)) | round(2) }}}",
+              'value':
+                  "{\"mes\": \"{{ now().strftime('%Y-%m') }}\", \"total\": {{ (gasto | float(0) + euros | float(0)) | round(2) }}}",
             },
             'continue_on_error': true,
           },
@@ -621,7 +794,8 @@ List<Map<String, dynamic>> _finalScript(String aprobado, String quien, String mo
         'data': {
           'name': 'Auré',
           'entity_id': 'script.aure_pedir_permiso',
-          'message': "{{ '✓' if resultado.aprobado | bool else '✗' }} {{ '%.2f' | format(euros | float(0)) }} € · {{ cat }} · {{ titulo }}{{ ' · ' ~ resultado.quien if resultado.quien else '' }}",
+          'message':
+              "{{ '✓' if resultado.aprobado | bool else '✗' }} {{ '%.2f' | format(euros | float(0)) }} € · {{ cat }} · {{ titulo }}{{ ' · ' ~ resultado.quien if resultado.quien else '' }}",
         },
       },
       {'stop': 'Respuesta', 'response_variable': 'resultado'},
@@ -679,7 +853,10 @@ Map<String, dynamic> scriptPedirPermiso() => {
               'sequence': [
                 {
                   'event': 'aure_aviso',
-                  'event_data': {'texto': "He bloqueado «{{ titulo }}»: no está permitido en esta casa."},
+                  'event_data': {
+                    'texto':
+                        "He bloqueado «{{ titulo }}»: no está permitido en esta casa."
+                  },
                 },
                 ..._finalScript('{{ false }}', '', 'prohibido'),
               ],
@@ -708,7 +885,8 @@ Map<String, dynamic> scriptPedirPermiso() => {
                 'id': '{{ solicitud }}',
                 'titulo': '{{ titulo }}',
                 'detalle': "{{ detalle | default('') }}",
-                'importe': "{{ ('%.2f' | format(euros | float(0))) ~ ' €' if euros | float(0) > 0 else (importe | default('') | string) }}",
+                'importe':
+                    "{{ ('%.2f' | format(euros | float(0))) ~ ' €' if euros | float(0) > 0 else (importe | default('') | string) }}",
                 'categoria': '{{ cat }}',
                 'metodo': "{{ metodo | default('') }}",
                 'proveedor': "{{ proveedor | default('') }}",
@@ -725,7 +903,10 @@ Map<String, dynamic> scriptPedirPermiso() => {
                 'sequence': [
                   {
                     'wait_for_trigger': [
-                      {'trigger': 'event', 'event_type': 'aure_permiso_respuesta'},
+                      {
+                        'trigger': 'event',
+                        'event_type': 'aure_permiso_respuesta'
+                      },
                     ],
                     'timeout': '00:05:00',
                     'continue_on_timeout': true,
@@ -734,7 +915,8 @@ Map<String, dynamic> scriptPedirPermiso() => {
                 'until': [
                   {
                     'condition': 'template',
-                    'value_template': '{{ wait.trigger is none or wait.trigger.event.data.id == solicitud }}',
+                    'value_template':
+                        '{{ wait.trigger is none or wait.trigger.event.data.id == solicitud }}',
                   },
                 ],
               },
@@ -769,13 +951,18 @@ const Map<String, dynamic> _automatizacionPedidos = {
       'choose': [
         {
           'conditions': [
-            {'condition': 'template', 'value_template': "{{ estado in ['cerca', 'llegando', 'llegado', 'en_puerta'] }}"},
+            {
+              'condition': 'template',
+              'value_template':
+                  "{{ estado in ['cerca', 'llegando', 'llegado', 'en_puerta'] }}"
+            },
           ],
           'sequence': [
             {
               'event': 'aure_aviso',
               'event_data': {
-                'texto': "{% set quien = d.proveedor | default('El pedido') %}{% if estado == 'llegado' or estado == 'en_puerta' %}{{ quien }} ya está en la puerta.{% else %}{{ quien }} llega en {{ d.llegada | default('un momento') }}.{% endif %}{% if d.matricula | default('') %} Matrícula {{ d.matricula }}.{% endif %}",
+                'texto':
+                    "{% set quien = d.proveedor | default('El pedido') %}{% if estado == 'llegado' or estado == 'en_puerta' %}{{ quien }} ya está en la puerta.{% else %}{{ quien }} llega en {{ d.llegada | default('un momento') }}.{% endif %}{% if d.matricula | default('') %} Matrícula {{ d.matricula }}.{% endif %}",
               },
             },
             {
@@ -803,13 +990,17 @@ const Map<String, dynamic> _automatizacionPedidos = {
         },
         {
           'conditions': [
-            {'condition': 'template', 'value_template': "{{ estado in ['confirmado', 'en_camino'] }}"},
+            {
+              'condition': 'template',
+              'value_template': "{{ estado in ['confirmado', 'en_camino'] }}"
+            },
           ],
           'sequence': [
             {
               'event': 'aure_aviso',
               'event_data': {
-                'texto': "{{ d.titulo | default('Tu pedido') }}: {{ 'confirmado' if estado == 'confirmado' else 'en camino' }}{{ ', llega ' ~ d.llegada if d.llegada | default('') else '' }}.",
+                'texto':
+                    "{{ d.titulo | default('Tu pedido') }}: {{ 'confirmado' if estado == 'confirmado' else 'en camino' }}{{ ', llega ' ~ d.llegada if d.llegada | default('') else '' }}.",
               },
             },
           ],

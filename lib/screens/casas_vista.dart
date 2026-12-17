@@ -60,7 +60,7 @@ void abrirCasas(BuildContext context) {
                           ),
                         ),
                         PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert, color: AureColors.gris),
+                          icon: Icon(Icons.more_vert, color: AureColors.gris),
                           color: AureColors.panelAlto,
                           onSelected: (accion) async {
                             if (accion == 'nombre') {
@@ -149,11 +149,11 @@ class SelectorCasa extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.home_outlined, size: 16, color: AureColors.dorado),
+                  Icon(Icons.home_outlined, size: 16, color: AureColors.dorado),
                   const SizedBox(width: 8),
                   Text(actual.nombre, style: sans(13, color: AureColors.doradoClaro)),
                   const SizedBox(width: 6),
-                  const Icon(Icons.unfold_more, size: 16, color: AureColors.gris),
+                  Icon(Icons.unfold_more, size: 16, color: AureColors.gris),
                 ],
               ),
             ),

@@ -176,11 +176,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
         suffixIcon: sufijo,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AureColors.linea),
+          borderSide: BorderSide(color: AureColors.linea),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AureColors.dorado),
+          borderSide: BorderSide(color: AureColors.dorado),
         ),
       );
 
@@ -206,7 +206,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       if (widget.alVolver != null)
                         TextButton.icon(
                           onPressed: widget.alVolver,
-                          icon: const Icon(Icons.arrow_back, size: 18, color: AureColors.dorado),
+                          icon: Icon(Icons.arrow_back, size: 18, color: AureColors.dorado),
                           label: Text(
                             t('casas.volver', {'c': widget.volverA ?? ''}),
                             style: sans(14, color: AureColors.dorado),
@@ -248,7 +248,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.qr_code_scanner, color: AureColors.dorado, size: 20),
+                            Icon(Icons.qr_code_scanner, color: AureColors.dorado, size: 20),
                             const SizedBox(width: 10),
                             Text(t('qr.escanear'), style: sans(15, color: AureColors.doradoClaro)),
                           ],

@@ -217,8 +217,8 @@ void mostrarQrConexion(BuildContext context, HaHome home) {
               data: Sesion.codigoQr(home.direcciones.first, fuera),
               size: 220,
               backgroundColor: AureColors.crema,
-              eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AureColors.negro),
-              dataModuleStyle: const QrDataModuleStyle(
+              eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: AureColors.negro),
+              dataModuleStyle: QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.square,
                 color: AureColors.negro,
               ),
@@ -755,7 +755,7 @@ class _BarraSimplificada extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AureColors.negro,
         border: Border(top: BorderSide(color: AureColors.linea)),
       ),
@@ -794,7 +794,7 @@ class _BarraSimplificada extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const AureIcon(AureIcono.ajustes, color: AureColors.grisOscuro),
+                        AureIcon(AureIcono.ajustes, color: AureColors.grisOscuro),
                         const SizedBox(height: 4),
                         Text(t('nav.ajustes'), style: sans(11, color: AureColors.grisOscuro)),
                       ],
@@ -911,7 +911,7 @@ class _BarraInferior extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AureColors.negro,
         border: Border(top: BorderSide(color: AureColors.linea)),
       ),
@@ -941,7 +941,7 @@ class _BarraInferior extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const AureIcon(AureIcono.ajustes, color: AureColors.grisOscuro),
+                      AureIcon(AureIcono.ajustes, color: AureColors.grisOscuro),
                       const SizedBox(height: 4),
                       Text(t('nav.ajustes'), style: sans(11, color: AureColors.grisOscuro)),
                     ],

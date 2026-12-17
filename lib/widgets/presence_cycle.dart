@@ -194,7 +194,7 @@ class _RelojDigitalState extends State<RelojDigital> with SingleTickerProviderSt
                   SizedBox(height: d * 0.05),
                   ShaderMask(
                     blendMode: BlendMode.srcIn,
-                    shaderCallback: (r) => const LinearGradient(
+                    shaderCallback: (r) => LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [AureColors.doradoClaro, AureColors.dorado, Color(0xFFB8975E)],

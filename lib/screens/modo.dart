@@ -99,7 +99,7 @@ class _ModoScreenState extends State<ModoScreen> {
                               AnimatedOpacity(
                                 opacity: _modo == op.$1 ? 1 : 0,
                                 duration: const Duration(milliseconds: 200),
-                                child: const Icon(Icons.check_circle, color: AureColors.dorado),
+                                child: Icon(Icons.check_circle, color: AureColors.dorado),
                               ),
                             ],
                           ),

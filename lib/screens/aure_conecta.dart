@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../conecta/catalogo.dart';
 import '../conecta/catalogo_cache.dart';
@@ -15,7 +16,8 @@ import 'servicios.dart';
 
 Future<void> abrirAureConecta(BuildContext context, HaHome home) {
   if (!home.esAdmin) return Future<void>.value();
-  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AureConectaScreen(home: home)));
+  return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => AureConectaScreen(home: home)));
 }
 
 class AureConectaScreen extends StatefulWidget {
@@ -33,6 +35,7 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   CategoriaConecta? _categoria;
   bool _sincronizando = false;
   bool _serviciosPedidos = false;
+  final Set<String> _oauthEnCurso = {};
   DateTime? _ultimoIntento;
 
   @override
@@ -53,20 +56,24 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   }
 
   void _casaCambio() {
-    if (!widget.home.esAdmin || widget.home.status != HaStatus.connected) return;
+    if (!widget.home.esAdmin || widget.home.status != HaStatus.connected)
+      return;
     if (!_serviciosPedidos && widget.home.usuarioNombre != null) {
       _serviciosPedidos = true;
       PermisosStore.i.pedirServicios();
     }
     final ahora = DateTime.now();
-    if (_ultimoIntento == null || ahora.difference(_ultimoIntento!) > const Duration(seconds: 30)) {
+    if (_ultimoIntento == null ||
+        ahora.difference(_ultimoIntento!) > const Duration(seconds: 30)) {
       _ultimoIntento = ahora;
       unawaited(_sincronizarPendientes());
     }
   }
 
   Future<void> _sincronizarPendientes() async {
-    if (_sincronizando || !widget.home.esAdmin || widget.home.status != HaStatus.connected) return;
+    if (_sincronizando ||
+        !widget.home.esAdmin ||
+        widget.home.status != HaStatus.connected) return;
     _sincronizando = true;
     try {
       await _solicitudes.sincronizar(widget.home);
@@ -79,24 +86,35 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
 
   Map<String, String> get _servicios {
     final resultado = <String, String>{};
-    for (final entrada in (PermisosStore.i.servicios ?? const <String, String>{}).entries) {
+    for (final entrada
+        in (PermisosStore.i.servicios ?? const <String, String>{}).entries) {
       resultado[normalizarBusqueda(entrada.key)] = entrada.value;
     }
     return resultado;
   }
 
   List<ConectorAure> get _catalogoVisible {
-    final porId = <String, ConectorAure>{for (final conector in catalogoAure) conector.id: conector};
+    final porId = <String, ConectorAure>{
+      for (final conector in catalogoAure) conector.id: conector
+    };
     // Solo se incorporan objetos producidos por el validador cerrado. El
     // catálogo compilado permanece si no hay respuesta válida.
-    for (final conector in PermisosStore.i.catalogoConecta?.conectores ?? const <ConectorAure>[]) {
+    for (final conector in PermisosStore.i.catalogoConecta?.conectores ??
+        const <ConectorAure>[]) {
       porId[conector.id] = conector;
     }
     return porId.values.toList(growable: false);
   }
 
+  String? _servicioSoportado(ConectorAure conector) => switch (conector.id) {
+        'spotify' => 'Spotify',
+        _ => null,
+      };
+
   String? _estadoServicio(ConectorAure conector) {
-    final servicio = conector.servicio;
+    if (PermisosStore.i.catalogoConecta?.origen !=
+        OrigenCatalogoConecta.servidor) return null;
+    final servicio = _servicioSoportado(conector) ?? conector.servicio;
     if (servicio == null) return null;
     return _servicios[normalizarBusqueda(servicio)];
   }
@@ -108,14 +126,25 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   }
 
   bool _loOfreceLaCasa(ConectorAure conector) =>
-      widget.home.status == HaStatus.connected && _estadoServicio(conector) != null;
+      widget.home.status == HaStatus.connected &&
+      _estadoServicio(conector) != null;
 
   String _estadoVisible(ConectorAure conector) {
-    if (conector.id == 'home-assistant' && widget.home.status != HaStatus.connected) {
+    if (conector.id == 'home-assistant' &&
+        widget.home.status != HaStatus.connected) {
       return t('conecta.estado.sinConexion');
     }
     if (_estaConectado(conector)) return t('conecta.estado.conectado');
-    if (_loOfreceLaCasa(conector)) return t('conecta.estado.disponible');
+    if (conector.id == 'spotify' &&
+        widget.home.status == HaStatus.connected &&
+        _estadoServicio(conector) == null) {
+      return t('conecta.estado.comprobando');
+    }
+    if (_loOfreceLaCasa(conector)) {
+      return _estadoServicio(conector) == 'desconectado'
+          ? t('conecta.estado.noConectado')
+          : t('conecta.estado.disponible');
+    }
     return switch (conector.etapa) {
       EtapaConector.disponible => t('conecta.estado.disponible'),
       EtapaConector.beta => t('conecta.estado.proximamente'),
@@ -125,7 +154,8 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
 
   Color _colorEstado(ConectorAure conector) {
     if (_estaConectado(conector)) return AureColors.doradoClaro;
-    if (_loOfreceLaCasa(conector) || conector.etapa == EtapaConector.disponible) return AureColors.dorado;
+    if (_loOfreceLaCasa(conector) || conector.etapa == EtapaConector.disponible)
+      return AureColors.dorado;
     return AureColors.gris;
   }
 
@@ -143,7 +173,9 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
   IconData _iconoConector(ConectorAure conector) {
     if (conector.id == 'home-assistant') return Icons.hub_outlined;
     if (conector.id == 'matter') return Icons.qr_code_2;
-    if (conector.id == 'spotify' || conector.id == 'apple-music' || conector.id == 'sonos') {
+    if (conector.id == 'spotify' ||
+        conector.id == 'apple-music' ||
+        conector.id == 'sonos') {
       return Icons.music_note;
     }
     if (conector.id == 'netflix') return Icons.play_circle_outline;
@@ -164,7 +196,7 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
             IconButton(
               tooltip: t('conecta.actividad'),
               onPressed: () => abrirServicios(context, widget.home),
-              icon: const Icon(Icons.receipt_long_outlined, color: AureColors.dorado),
+              icon: Icon(Icons.receipt_long_outlined, color: AureColors.dorado),
             ),
         ],
       ),
@@ -245,7 +277,10 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: [AureColors.panelAlto, AureColors.dorado.withValues(alpha: 0.08)],
+            colors: [
+              AureColors.panelAlto,
+              AureColors.dorado.withValues(alpha: 0.08)
+            ],
           ),
           border: Border.all(color: AureColors.linea),
         ),
@@ -259,7 +294,8 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AureColors.negro.withValues(alpha: 0.45),
-                border: Border.all(color: AureColors.dorado.withValues(alpha: 0.5)),
+                border:
+                    Border.all(color: AureColors.dorado.withValues(alpha: 0.5)),
               ),
               child: aureLogo(size: 32),
             ),
@@ -270,7 +306,9 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                 children: [
                   Text(t('conecta.hero'), style: serif(27)),
                   const SizedBox(height: 7),
-                  Text(t('conecta.heroSub'), style: sans(14, color: AureColors.gris).copyWith(height: 1.45)),
+                  Text(t('conecta.heroSub'),
+                      style: sans(14, color: AureColors.gris)
+                          .copyWith(height: 1.45)),
                 ],
               ),
             ),
@@ -302,12 +340,15 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         child: Row(
           children: [
             Icon(
-              sinConexion ? Icons.cloud_off_outlined : Icons.inventory_2_outlined,
+              sinConexion
+                  ? Icons.cloud_off_outlined
+                  : Icons.inventory_2_outlined,
               color: AureColors.dorado,
               size: 19,
             ),
             const SizedBox(width: 9),
-            Expanded(child: Text(texto, style: sans(12, color: AureColors.gris))),
+            Expanded(
+                child: Text(texto, style: sans(12, color: AureColors.gris))),
           ],
         ),
       ),
@@ -321,24 +362,25 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         decoration: InputDecoration(
           hintText: t('conecta.buscar'),
           hintStyle: sans(15, color: AureColors.gris),
-          prefixIcon: const Icon(Icons.search, color: AureColors.dorado),
+          prefixIcon: Icon(Icons.search, color: AureColors.dorado),
           suffixIcon: _buscar.text.isEmpty
               ? null
               : IconButton(
                   tooltip: t('conecta.limpiar'),
                   onPressed: _buscar.clear,
-                  icon: const Icon(Icons.close, color: AureColors.gris),
+                  icon: Icon(Icons.close, color: AureColors.gris),
                 ),
           filled: true,
           fillColor: AureColors.panel,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(color: AureColors.linea),
+            borderSide: BorderSide(color: AureColors.linea),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(color: AureColors.dorado),
+            borderSide: BorderSide(color: AureColors.dorado),
           ),
         ),
       );
@@ -349,9 +391,11 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
           children: [
             _filtro(null, t('conecta.todos'), Icons.auto_awesome_outlined),
             for (final categoria in CategoriaConecta.values.where(
-              (categoria) => _catalogoVisible.any((conector) => conector.categoria == categoria),
+              (categoria) => _catalogoVisible
+                  .any((conector) => conector.categoria == categoria),
             ))
-              _filtro(categoria, t('conecta.cat.${categoria.name}'), _iconoCategoria(categoria)),
+              _filtro(categoria, t('conecta.cat.${categoria.name}'),
+                  _iconoCategoria(categoria)),
           ],
         ),
       );
@@ -363,8 +407,11 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
       child: ChoiceChip(
         selected: activo,
         onSelected: (_) => setState(() => _categoria = categoria),
-        avatar: Icon(icono, size: 17, color: activo ? AureColors.negro : AureColors.dorado),
-        label: Text(texto, style: sans(13, color: activo ? AureColors.negro : AureColors.crema)),
+        avatar: Icon(icono,
+            size: 17, color: activo ? AureColors.negro : AureColors.dorado),
+        label: Text(texto,
+            style:
+                sans(13, color: activo ? AureColors.negro : AureColors.crema)),
         selectedColor: AureColors.dorado,
         backgroundColor: AureColors.panel,
         side: BorderSide(color: activo ? AureColors.dorado : AureColors.linea),
@@ -408,7 +455,8 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
 
   Widget _tituloSeccion(String texto) => Text(
         texto.toUpperCase(),
-        style: sans(12, color: AureColors.dorado, weight: FontWeight.w600, spacing: 1.8),
+        style: sans(12,
+            color: AureColors.dorado, weight: FontWeight.w600, spacing: 1.8),
       );
 
   Widget _tarjetaConector(ConectorAure conector) {
@@ -425,33 +473,47 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: conectado ? AureColors.dorado.withValues(alpha: 0.12) : AureColors.panelAlto,
+                color: conectado
+                    ? AureColors.dorado.withValues(alpha: 0.12)
+                    : AureColors.panelAlto,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(_iconoConector(conector), color: conectado ? AureColors.doradoClaro : AureColors.dorado),
+              child: Icon(_iconoConector(conector),
+                  color:
+                      conectado ? AureColors.doradoClaro : AureColors.dorado),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(conector.nombre, style: sans(16, weight: FontWeight.w600)),
+                  Text(conector.nombre,
+                      style: sans(16, weight: FontWeight.w600)),
                   const SizedBox(height: 3),
                   Text(t(conector.descripcionClave),
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: sans(13, color: AureColors.gris)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: sans(13, color: AureColors.gris)),
                   const SizedBox(height: 7),
                   Row(
                     children: [
-                      Icon(conectado ? Icons.check_circle : Icons.circle_outlined, size: 14, color: _colorEstado(conector)),
+                      Icon(
+                          conectado
+                              ? Icons.check_circle
+                              : Icons.circle_outlined,
+                          size: 14,
+                          color: _colorEstado(conector)),
                       const SizedBox(width: 5),
-                      Flexible(child: Text(_estadoVisible(conector), style: sans(12, color: _colorEstado(conector)))),
+                      Flexible(
+                          child: Text(_estadoVisible(conector),
+                              style: sans(12, color: _colorEstado(conector)))),
                     ],
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.chevron_right, color: AureColors.gris),
+            Icon(Icons.chevron_right, color: AureColors.gris),
           ],
         ),
       ),
@@ -463,13 +525,17 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         decoration: aureCard(radius: 22),
         child: Column(
           children: [
-            const Icon(Icons.travel_explore, color: AureColors.dorado, size: 34),
+            Icon(Icons.travel_explore, color: AureColors.dorado, size: 34),
             const SizedBox(height: 12),
-            Text(t('conecta.noEncontrado', {'q': consulta.trim()}), textAlign: TextAlign.center, style: serif(21)),
+            Text(t('conecta.noEncontrado', {'q': consulta.trim()}),
+                textAlign: TextAlign.center, style: serif(21)),
             const SizedBox(height: 7),
-            Text(t('conecta.noEncontradoSub'), textAlign: TextAlign.center, style: sans(13, color: AureColors.gris)),
+            Text(t('conecta.noEncontradoSub'),
+                textAlign: TextAlign.center,
+                style: sans(13, color: AureColors.gris)),
             const SizedBox(height: 18),
-            _botonPrincipal(t('conecta.solicitar'), () => _abrirSolicitud(consulta.trim())),
+            _botonPrincipal(
+                t('conecta.solicitar'), () => _abrirSolicitud(consulta.trim())),
           ],
         ),
       );
@@ -479,21 +545,24 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         decoration: aureCard(radius: 20),
         child: Row(
           children: [
-            const Icon(Icons.add_link, color: AureColors.dorado),
+            Icon(Icons.add_link, color: AureColors.dorado),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t('conecta.falta'), style: sans(15, weight: FontWeight.w600)),
+                  Text(t('conecta.falta'),
+                      style: sans(15, weight: FontWeight.w600)),
                   const SizedBox(height: 3),
-                  Text(t('conecta.faltaSub'), style: sans(12, color: AureColors.gris)),
+                  Text(t('conecta.faltaSub'),
+                      style: sans(12, color: AureColors.gris)),
                 ],
               ),
             ),
             TextButton(
               onPressed: () => _abrirSolicitud(_buscar.text.trim()),
-              child: Text(t('conecta.pedir'), style: sans(13, color: AureColors.dorado)),
+              child: Text(t('conecta.pedir'),
+                  style: sans(13, color: AureColors.dorado)),
             ),
           ],
         ),
@@ -507,17 +576,24 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
           style: FilledButton.styleFrom(
             backgroundColor: AureColors.dorado,
             foregroundColor: AureColors.negro,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           ),
-          child: Text(texto, style: sans(15, color: AureColors.negro, weight: FontWeight.w700)),
+          child: Text(texto,
+              style:
+                  sans(15, color: AureColors.negro, weight: FontWeight.w700)),
         ),
       );
 
   Future<void> _abrirDetalle(ConectorAure conector) async {
     await abrirHoja<void>(context, builder: (hoja) {
       final conectado = _estaConectado(conector);
-      final ofrecido = _loOfreceLaCasa(conector);
-      final puedeConectar = conector.servicio != null && ofrecido && !conectado;
+      final servicioSoportado = _servicioSoportado(conector);
+      final estadoConfirmado = _estadoServicio(conector) != null;
+      final puedeConectar = servicioSoportado != null &&
+          estadoConfirmado &&
+          widget.home.status == HaStatus.connected &&
+          !conectado;
       return SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -536,15 +612,22 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: AureColors.linea),
                   ),
-                  child: Icon(_iconoConector(conector), color: AureColors.dorado, size: 31),
+                  child: Icon(_iconoConector(conector),
+                      color: AureColors.dorado, size: 31),
                 ),
               ),
               const SizedBox(height: 14),
-              Center(child: Text(conector.nombre, style: serif(28), textAlign: TextAlign.center)),
+              Center(
+                  child: Text(conector.nombre,
+                      style: serif(28), textAlign: TextAlign.center)),
               const SizedBox(height: 6),
-              Center(child: Text(_estadoVisible(conector), style: sans(13, color: _colorEstado(conector)))),
+              Center(
+                  child: Text(_estadoVisible(conector),
+                      style: sans(13, color: _colorEstado(conector)))),
               const SizedBox(height: 18),
-              Text(t(conector.descripcionClave), style: sans(15, color: AureColors.gris).copyWith(height: 1.5)),
+              Text(t(conector.descripcionClave),
+                  style:
+                      sans(15, color: AureColors.gris).copyWith(height: 1.5)),
               if (conector.capacidadesClaves.isNotEmpty) ...[
                 const SizedBox(height: 23),
                 _tituloSeccion(t('conecta.podra')),
@@ -554,7 +637,7 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Row(
                       children: [
-                        const Icon(Icons.check, color: AureColors.dorado, size: 18),
+                        Icon(Icons.check, color: AureColors.dorado, size: 18),
                         const SizedBox(width: 10),
                         Expanded(child: Text(t(capacidad), style: sans(14))),
                       ],
@@ -568,16 +651,20 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.lock_outline, color: AureColors.dorado, size: 20),
+                    Icon(Icons.lock_outline,
+                        color: AureColors.dorado, size: 20),
                     const SizedBox(width: 11),
-                    Expanded(child: Text(t('conecta.privacidad'), style: sans(13, color: AureColors.gris).copyWith(height: 1.45))),
+                    Expanded(
+                        child: Text(t('conecta.privacidad'),
+                            style: sans(13, color: AureColors.gris)
+                                .copyWith(height: 1.45))),
                   ],
                 ),
               ),
               const SizedBox(height: 22),
-              if (conectado && conector.servicio == null)
+              if (conectado && servicioSoportado == null)
                 _botonPrincipal(t('conecta.listado'), () => Navigator.pop(hoja))
-              else if (conectado)
+              else if (conectado && servicioSoportado != null)
                 OutlinedButton.icon(
                   onPressed: () {
                     Navigator.pop(hoja);
@@ -588,16 +675,19 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     foregroundColor: AureColors.crema,
-                    side: const BorderSide(color: AureColors.linea),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(27)),
+                    side: BorderSide(color: AureColors.linea),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(27)),
                   ),
                 )
               else if (puedeConectar)
-                _botonPrincipal(t('conecta.conectar', {'s': conector.nombre}), () {
+                _botonPrincipal(t('conecta.conectar', {'s': conector.nombre}),
+                    () {
                   Navigator.pop(hoja);
-                  PermisosStore.i.pedirConexion(conector.servicio!);
-                  _mensaje(t('conecta.preparando', {'s': conector.nombre}));
+                  unawaited(_conectarServicio(conector));
                 })
+              else if (servicioSoportado != null)
+                _botonPrincipal(t('conecta.estado.comprobando'), null)
               else
                 _botonPrincipal(t('conecta.solicitar'), () {
                   Navigator.pop(hoja);
@@ -610,20 +700,50 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
     });
   }
 
+  Future<void> _conectarServicio(ConectorAure conector) async {
+    final servicio = _servicioSoportado(conector);
+    if (servicio == null || !_oauthEnCurso.add(servicio)) return;
+    _mensaje(t('conecta.preparando', {'s': conector.nombre}));
+    try {
+      final conexion = await PermisosStore.i.pedirConexion(servicio);
+      if (!mounted) return;
+      final uri = conexion.uriSegura;
+      if (uri == null) throw ConexionUrlInvalida(servicio);
+      final abierto =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!abierto) _mensaje(t('conecta.errorAbrir', {'s': conector.nombre}));
+    } on ConexionTiempoAgotado {
+      _mensaje(t('conecta.errorTiempo', {'s': conector.nombre}));
+    } on ConexionUrlInvalida {
+      _mensaje(t('conecta.errorUrl', {'s': conector.nombre}));
+    } on ConexionNoDisponible {
+      _mensaje(t('conecta.errorNoDisponible'));
+    } catch (_) {
+      _mensaje(t('conecta.errorAbrir', {'s': conector.nombre}));
+    } finally {
+      _oauthEnCurso.remove(servicio);
+    }
+  }
+
   Future<void> _confirmarDesconexion(ConectorAure conector) async {
-    final servicio = conector.servicio;
+    final servicio = _servicioSoportado(conector);
     if (servicio == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AureColors.panelAlto,
-        title: Text(t('conecta.desconectarPregunta', {'s': conector.nombre}), style: serif(22)),
-        content: Text(t('conecta.desconectarSub'), style: sans(14, color: AureColors.gris)),
+        title: Text(t('conecta.desconectarPregunta', {'s': conector.nombre}),
+            style: serif(22)),
+        content: Text(t('conecta.desconectarSub'),
+            style: sans(14, color: AureColors.gris)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('comun.cancelar'))),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t('comun.cancelar'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(t('conecta.desconectarAccion'), style: sans(14, color: AureColors.dorado)),
+            child: Text(t('conecta.desconectarAccion'),
+                style: sans(14, color: AureColors.dorado)),
           ),
         ],
       ),
@@ -725,7 +845,8 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
     uso.dispose();
   }
 
-  InputDecoration _decoracionCampo(String etiqueta, {String? ayuda}) => InputDecoration(
+  InputDecoration _decoracionCampo(String etiqueta, {String? ayuda}) =>
+      InputDecoration(
         labelText: etiqueta,
         hintText: ayuda,
         alignLabelWithHint: true,
@@ -735,18 +856,20 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
         fillColor: AureColors.panel,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AureColors.linea),
+          borderSide: BorderSide(color: AureColors.linea),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AureColors.dorado),
+          borderSide: BorderSide(color: AureColors.dorado),
         ),
       );
 
   void _mensaje(String texto) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: AureColors.panelAlto, content: Text(texto, style: sans(14))),
+      SnackBar(
+          backgroundColor: AureColors.panelAlto,
+          content: Text(texto, style: sans(14))),
     );
   }
 }

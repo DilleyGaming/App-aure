@@ -142,7 +142,7 @@ class _VistaCompraState extends State<_VistaCompra> {
           const SizedBox(height: 14),
           Flexible(
             child: _cargando
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(child: CircularProgressIndicator(color: AureColors.dorado)),
                   )
@@ -162,7 +162,7 @@ class _VistaCompraState extends State<_VistaCompra> {
                               background: Container(
                                 alignment: AlignmentDirectional.centerEnd,
                                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                                child: const Icon(Icons.delete_outline, color: AureColors.gris),
+                                child: Icon(Icons.delete_outline, color: AureColors.gris),
                               ),
                               child: Pressable(
                                 label: p.nombre,
@@ -213,11 +213,11 @@ class _VistaCompraState extends State<_VistaCompra> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
-                      borderSide: const BorderSide(color: AureColors.linea),
+                      borderSide: BorderSide(color: AureColors.linea),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(30),
-                      borderSide: const BorderSide(color: AureColors.dorado),
+                      borderSide: BorderSide(color: AureColors.dorado),
                     ),
                   ),
                 ),
@@ -229,8 +229,8 @@ class _VistaCompraState extends State<_VistaCompra> {
                 child: Container(
                   width: 50,
                   height: 50,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
-                  child: const Icon(Icons.add, color: AureColors.negro),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
+                  child: Icon(Icons.add, color: AureColors.negro),
                 ),
               ),
             ],

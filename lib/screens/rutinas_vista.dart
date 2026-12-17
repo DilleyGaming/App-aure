@@ -25,7 +25,7 @@ class SeccionRutinas extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.schedule, color: AureColors.dorado),
+                  Icon(Icons.schedule, color: AureColors.dorado),
                   const SizedBox(width: 14),
                   Expanded(child: Text(t('rutina.titulo'), style: sans(16, weight: FontWeight.w500))),
                 ],
@@ -53,7 +53,7 @@ class SeccionRutinas extends StatelessWidget {
                           Tacto.toque();
                           await home.borrarAutomatizacion(r.$1);
                         },
-                        icon: const Icon(Icons.close, size: 18, color: AureColors.gris),
+                        icon: Icon(Icons.close, size: 18, color: AureColors.gris),
                       ),
                     ],
                   ),

@@ -122,7 +122,7 @@ class _RelojPainter extends CustomPainter {
         canvas.drawRRect(
           rect,
           Paint()
-            ..shader = const LinearGradient(
+            ..shader = LinearGradient(
               colors: [AureColors.doradoClaro, AureColors.dorado, Color(0xFF9C7E4A)],
             ).createShader(rect.outerRect),
         );

@@ -237,16 +237,16 @@ class _Altavoz extends StatelessWidget {
                   Tacto.toque();
                   home.service('media_player', 'media_next_track', {'entity_id': e.id});
                 },
-                icon: const Icon(Icons.skip_next_outlined, color: AureColors.gris),
+                icon: Icon(Icons.skip_next_outlined, color: AureColors.gris),
               ),
             ],
           ),
           if (volumen != null)
             Row(
               children: [
-                const Icon(Icons.volume_down_outlined, size: 18, color: AureColors.grisOscuro),
+                Icon(Icons.volume_down_outlined, size: 18, color: AureColors.grisOscuro),
                 Expanded(child: _Volumen(home: home, entidad: e.id, valor: volumen)),
-                const Icon(Icons.volume_up_outlined, size: 18, color: AureColors.grisOscuro),
+                Icon(Icons.volume_up_outlined, size: 18, color: AureColors.grisOscuro),
               ],
             ),
         ],
@@ -456,7 +456,7 @@ void abrirTimbre(BuildContext context, HaHome home, String? timbre) {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.doorbell_outlined, color: AureColors.dorado, size: 28),
+              Icon(Icons.doorbell_outlined, color: AureColors.dorado, size: 28),
               const SizedBox(width: 12),
               Expanded(child: Text(t('timbre.llaman'), style: serif(26))),
             ],

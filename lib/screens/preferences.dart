@@ -217,7 +217,7 @@ class PreferencesScreen extends StatelessWidget {
                         decoration: aureCard(active: Voz.i.responderEnVoz, radius: 18),
                         child: Row(
                           children: [
-                            const Icon(Icons.record_voice_over_outlined, color: AureColors.dorado),
+                            Icon(Icons.record_voice_over_outlined, color: AureColors.dorado),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
@@ -285,7 +285,7 @@ class PreferencesScreen extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.nights_stay_outlined, color: AureColors.dorado),
+                                  Icon(Icons.nights_stay_outlined, color: AureColors.dorado),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: Column(
@@ -336,7 +336,7 @@ class PreferencesScreen extends StatelessWidget {
                       decoration: aureCard(active: perfil.invitado, radius: 18),
                       child: Row(
                         children: [
-                          const Icon(Icons.person_outline, color: AureColors.dorado),
+                          Icon(Icons.person_outline, color: AureColors.dorado),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -446,7 +446,7 @@ class _VersionState extends State<_Version> {
             ),
           ),
           _buscando
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.all(10),
                   child: SizedBox(
                     width: 20,
@@ -602,10 +602,10 @@ class SelectorIdioma extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.language, size: 16, color: AureColors.dorado),
+            Icon(Icons.language, size: 16, color: AureColors.dorado),
             const SizedBox(width: 6),
             Text(actual.$3, style: sans(14)),
-            const Icon(Icons.expand_more, size: 18, color: AureColors.gris),
+            Icon(Icons.expand_more, size: 18, color: AureColors.gris),
           ],
         ),
       ),

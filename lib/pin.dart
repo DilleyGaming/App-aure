@@ -180,7 +180,7 @@ class _TecladoState extends State<_Teclado> {
                   child: IconButton(
                     tooltip: t('pin.borrar'),
                     onPressed: _borrar,
-                    icon: const Icon(Icons.backspace_outlined, color: AureColors.gris),
+                    icon: Icon(Icons.backspace_outlined, color: AureColors.gris),
                   ),
                 ),
               ],

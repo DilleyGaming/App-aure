@@ -2,20 +2,28 @@ import 'dart:ui' show FontVariation;
 
 import 'package:flutter/material.dart';
 
+import 'acento.dart';
+
 /// Colores de la marca Auré.
 class AureColors {
   AureColors._();
 
-  static const negro = Color(0xFF0E0E10);
-  static const panel = Color(0xFF16151A);
-  static const panelAlto = Color(0xFF1E1D23);
-  static const linea = Color(0x2ED4B57A);
-  static const dorado = Color(0xFFD4B57A);
-  static const doradoClaro = Color(0xFFF1DDB2);
-  static const crema = Color(0xFFF4EEE3);
-  static const gris = Color(0xFFB8AE9C);
-  static const grisOscuro = Color(0xFF7D7568);
-  static const calido = Color(0xFFE9C989);
+  static Color _tema(Color base) => colorConAcento(base, AcentoStore.i.acento);
+
+  static Color get negro => _tema(const Color(0xFF0E0E10));
+  static Color get panel => _tema(const Color(0xFF16151A));
+  static Color get panelAlto => _tema(const Color(0xFF1E1D23));
+  static Color get linea => _tema(const Color(0x2ED4B57A));
+  static Color get dorado => _tema(const Color(0xFFD4B57A));
+  static Color get doradoClaro => _tema(const Color(0xFFF1DDB2));
+  static Color get crema => _tema(const Color(0xFFF4EEE3));
+  static Color get gris => _tema(const Color(0xFFB8AE9C));
+  static Color get grisOscuro => _tema(const Color(0xFF7D7568));
+  static Color get calido => _tema(const Color(0xFFE9C989));
+
+  /// Estados críticos no forman parte de la paleta decorativa.
+  static const alertaCritica = Color(0xFFFF5252);
+  static const alertaAdvertencia = Color(0xFFFF9800);
 }
 
 const _pesos = [
@@ -33,7 +41,7 @@ double _peso(FontWeight w) {
 /// trazos finos no desaparezcan en tamaños medianos y pequeños.
 TextStyle serif(
   double size, {
-  Color color = AureColors.crema,
+  Color? color,
   FontWeight weight = FontWeight.w500,
   double height = 1.18,
 }) {
@@ -42,7 +50,7 @@ TextStyle serif(
     fontFamily: 'BodoniModa',
     fontFamilyFallback: const ['Georgia', 'Times New Roman', 'Noto Serif'],
     fontSize: size,
-    color: color,
+    color: color ?? AureColors.crema,
     fontWeight: weight,
     height: height,
     fontVariations: [FontVariation('wght', _peso(weight)), FontVariation('opsz', optico)],
@@ -52,14 +60,14 @@ TextStyle serif(
 /// Manrope (incluida en la app) para textos.
 TextStyle sans(
   double size, {
-  Color color = AureColors.crema,
+  Color? color,
   FontWeight weight = FontWeight.w400,
   double spacing = 0,
 }) {
   return TextStyle(
     fontFamily: 'Manrope',
     fontSize: size,
-    color: color,
+    color: color ?? AureColors.crema,
     fontWeight: weight,
     letterSpacing: spacing,
     fontVariations: [FontVariation('wght', _peso(weight))],
@@ -67,11 +75,11 @@ TextStyle sans(
 }
 
 /// La palabra AURÉ con su letra de marca (Jost fina).
-TextStyle marca(double size, {Color color = AureColors.crema, double spacing = 8}) {
+TextStyle marca(double size, {Color? color, double spacing = 8}) {
   return TextStyle(
     fontFamily: 'Jost',
     fontSize: size,
-    color: color,
+    color: color ?? AureColors.crema,
     letterSpacing: spacing,
     fontWeight: FontWeight.w300,
     fontVariations: const [FontVariation('wght', 300)],
@@ -82,7 +90,7 @@ ThemeData aureTheme() {
   final base = ThemeData(useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Manrope');
   return base.copyWith(
     scaffoldBackgroundColor: AureColors.negro,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: AureColors.dorado,
       onPrimary: AureColors.negro,
       secondary: AureColors.dorado,
@@ -95,16 +103,16 @@ ThemeData aureTheme() {
       fontFamily: 'Manrope',
     ),
     splashFactory: InkRipple.splashFactory,
-    sliderTheme: const SliderThemeData(
+    sliderTheme: SliderThemeData(
       activeTrackColor: AureColors.dorado,
-      inactiveTrackColor: Color(0x33D4B57A),
+      inactiveTrackColor: AureColors.dorado.withValues(alpha: 0.20),
       thumbColor: AureColors.doradoClaro,
-      overlayColor: Color(0x22D4B57A),
+      overlayColor: AureColors.dorado.withValues(alpha: 0.13),
       trackHeight: 3,
     ),
-    textSelectionTheme: const TextSelectionThemeData(
+    textSelectionTheme: TextSelectionThemeData(
       cursorColor: AureColors.dorado,
-      selectionColor: Color(0x55D4B57A),
+      selectionColor: AureColors.dorado.withValues(alpha: 0.33),
       selectionHandleColor: AureColors.dorado,
     ),
   );

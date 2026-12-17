@@ -176,7 +176,7 @@ class SeccionPersonalizar extends StatelessWidget {
     });
   }
 
-  Widget _linea() => const Divider(height: 1, indent: 58, color: AureColors.linea);
+  Widget _linea() => Divider(height: 1, indent: 58, color: AureColors.linea);
 
   Widget _fila(IconData icono, String titulo, String valor, VoidCallback onTap) {
     return InkWell(
@@ -201,7 +201,7 @@ class SeccionPersonalizar extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: AureColors.grisOscuro),
+            Icon(Icons.chevron_right, color: AureColors.grisOscuro),
           ],
         ),
       ),

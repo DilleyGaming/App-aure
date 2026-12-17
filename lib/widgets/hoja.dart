@@ -40,7 +40,7 @@ Future<T?> abrirHoja<T>(BuildContext context, {required WidgetBuilder builder, d
                 ),
                 child: Material(
                   color: AureColors.panel,
-                  shape: const RoundedRectangleBorder(
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
                     side: BorderSide(color: AureColors.linea),
                   ),

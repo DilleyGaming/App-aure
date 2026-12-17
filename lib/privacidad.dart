@@ -56,7 +56,7 @@ class _Conformidad extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.shield_outlined, color: AureColors.dorado, size: 30),
+            Icon(Icons.shield_outlined, color: AureColors.dorado, size: 30),
             const SizedBox(height: 14),
             Text(t('priv.titulo'), style: serif(26)),
             const SizedBox(height: 12),
@@ -161,7 +161,7 @@ class _AjustesExtraState extends State<AjustesExtra> {
               ],
             ),
           ),
-          if (final_ != null) final_ else const Icon(Icons.chevron_right, color: AureColors.gris),
+          if (final_ != null) final_ else Icon(Icons.chevron_right, color: AureColors.gris),
         ],
       ),
     );

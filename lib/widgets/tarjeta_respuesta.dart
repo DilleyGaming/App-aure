@@ -207,7 +207,7 @@ class _TarjetaRespuestaState extends State<TarjetaRespuesta> {
       children: [
         Row(
           children: [
-            const Icon(Icons.shopping_basket_outlined, color: AureColors.dorado, size: 20),
+            Icon(Icons.shopping_basket_outlined, color: AureColors.dorado, size: 20),
             const SizedBox(width: 10),
             Expanded(child: Text(t('compra.titulo'), style: sans(15, weight: FontWeight.w500))),
             Text('${_compra.length}', style: sans(14, color: AureColors.gris)),

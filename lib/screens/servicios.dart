@@ -146,7 +146,7 @@ class _ServiciosState extends State<Servicios> {
                             decoration: aureCard(radius: 18),
                             child: Row(
                               children: [
-                                const Icon(Icons.route_outlined, color: AureColors.dorado),
+                                Icon(Icons.route_outlined, color: AureColors.dorado),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
@@ -213,7 +213,7 @@ class _ServiciosState extends State<Servicios> {
                         builder: (context, snap) {
                           final lista = snap.data ?? const <Gasto>[];
                           if (snap.connectionState != ConnectionState.done) {
-                            return const Padding(
+                            return Padding(
                               padding: EdgeInsets.all(12),
                               child: Center(child: CircularProgressIndicator(color: AureColors.dorado, strokeWidth: 2)),
                             );
@@ -224,7 +224,7 @@ class _ServiciosState extends State<Servicios> {
                               for (final g in lista.take(30))
                                 Container(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
-                                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AureColors.linea))),
+                                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AureColors.linea))),
                                   child: Row(
                                     children: [
                                       Icon(_iconos[g.categoria] ?? Icons.receipt_long_outlined,
@@ -299,7 +299,7 @@ class _ServiciosState extends State<Servicios> {
                           decoration: aureCard(radius: 16),
                           child: Row(
                             children: [
-                              const Icon(Icons.calendar_month_outlined, color: AureColors.dorado, size: 20),
+                              Icon(Icons.calendar_month_outlined, color: AureColors.dorado, size: 20),
                               const SizedBox(width: 12),
                               Expanded(child: Text(t('serv.topeMes'), style: sans(15))),
                               _paso(t('serv.menos'), () {

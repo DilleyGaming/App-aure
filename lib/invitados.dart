@@ -288,7 +288,7 @@ Widget _tarjetaInvitacion(
     padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
     decoration: aureCard(radius: 16),
     child: Row(children: [
-      const Icon(Icons.person_outline, color: AureColors.dorado),
+      Icon(Icons.person_outline, color: AureColors.dorado),
       const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -303,7 +303,7 @@ Widget _tarjetaInvitacion(
             final ok = await home.revocarInvitacion(id);
             if (ok) refrescar();
           },
-          icon: const Icon(Icons.delete_outline, color: AureColors.gris),
+          icon: Icon(Icons.delete_outline, color: AureColors.gris),
         ),
     ]),
   );

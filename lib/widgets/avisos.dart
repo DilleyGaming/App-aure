@@ -11,13 +11,15 @@ class Avisos {
   static OverlayEntry? _actual;
   static Timer? _timer;
 
-  static void mostrar(BuildContext context, String texto, {IconData icono = Icons.check}) {
+  static void mostrar(BuildContext context, String texto, {IconData icono = Icons.check, Color? colorEstado}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     _timer?.cancel();
     _actual?.remove();
     final clave = GlobalKey<_PildoraState>();
-    final entrada = OverlayEntry(builder: (_) => _Pildora(key: clave, texto: texto, icono: icono));
+    final entrada = OverlayEntry(
+      builder: (_) => _Pildora(key: clave, texto: texto, icono: icono, colorEstado: colorEstado),
+    );
     _actual = entrada;
     overlay.insert(entrada);
     _timer = Timer(const Duration(milliseconds: 2600), () async {
@@ -31,10 +33,11 @@ class Avisos {
 }
 
 class _Pildora extends StatefulWidget {
-  const _Pildora({super.key, required this.texto, required this.icono});
+  const _Pildora({super.key, required this.texto, required this.icono, this.colorEstado});
 
   final String texto;
   final IconData icono;
+  final Color? colorEstado;
 
   @override
   State<_Pildora> createState() => _PildoraState();
@@ -59,6 +62,7 @@ class _PildoraState extends State<_Pildora> with SingleTickerProviderStateMixin 
   @override
   Widget build(BuildContext context) {
     final curva = CurvedAnimation(parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+    final colorEstado = widget.colorEstado ?? AureColors.dorado;
     return Positioned(
       top: MediaQuery.paddingOf(context).top + 14,
       left: 0,
@@ -76,7 +80,7 @@ class _PildoraState extends State<_Pildora> with SingleTickerProviderStateMixin 
                   decoration: BoxDecoration(
                     color: AureColors.panelAlto,
                     borderRadius: BorderRadius.circular(40),
-                    border: Border.all(color: AureColors.dorado.withValues(alpha: 0.6)),
+                    border: Border.all(color: colorEstado.withValues(alpha: 0.6)),
                     boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 24, offset: const Offset(0, 8))],
                   ),
                   child: Row(
@@ -85,7 +89,7 @@ class _PildoraState extends State<_Pildora> with SingleTickerProviderStateMixin 
                       Container(
                         width: 32,
                         height: 32,
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: colorEstado),
                         child: Icon(widget.icono, size: 18, color: AureColors.negro),
                       ),
                       const SizedBox(width: 12),

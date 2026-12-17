@@ -15,7 +15,6 @@ import '../uso.dart';
 import '../widgets/device_tile.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
-import '../widgets/fondo.dart';
 import '../widgets/house_view.dart';
 import '../widgets/presence_cycle.dart';
 import 'casa_extra.dart';
@@ -79,7 +78,7 @@ class _TuDiaState extends State<TuDia> {
             margin: const EdgeInsetsDirectional.only(top: 8, end: 14),
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: AureColors.dorado),
           ),
           Expanded(
             child: Column(
@@ -344,7 +343,7 @@ class HousePanel extends StatelessWidget {
                       IconButton(
                         tooltip: t('nav.ajustes'),
                         onPressed: alAjustes,
-                        icon: const Icon(Icons.tune, color: AureColors.gris),
+                        icon: Icon(Icons.tune, color: AureColors.gris),
                       ),
                     ],
                   ),

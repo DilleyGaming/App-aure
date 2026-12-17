@@ -183,7 +183,7 @@ class _SceneCardState extends State<SceneCard> {
                 AnimatedOpacity(
                   opacity: _activa ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
-                  child: const Icon(Icons.check, color: AureColors.dorado, size: 18),
+                  child: Icon(Icons.check, color: AureColors.dorado, size: 18),
                 ),
               ],
             ),
@@ -337,7 +337,7 @@ class ScenesTab extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.add, color: AureColors.dorado),
+                        Icon(Icons.add, color: AureColors.dorado),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -373,7 +373,7 @@ class ScenesTab extends StatelessWidget {
                           Icon(iconoDeEscena(s), color: AureColors.dorado, size: 20),
                           const SizedBox(width: 14),
                           Expanded(child: Text(s.name, style: sans(15))),
-                          const Icon(Icons.play_arrow_rounded, color: AureColors.grisOscuro),
+                          Icon(Icons.play_arrow_rounded, color: AureColors.grisOscuro),
                         ],
                       ),
                     ),

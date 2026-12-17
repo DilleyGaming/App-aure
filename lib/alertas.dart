@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'ha/ha_home.dart';
 import 'i18n.dart';
 import 'reposo.dart';
+import 'theme.dart';
 import 'voz.dart';
 import 'widgets/avisos.dart';
 import 'widgets/common.dart';
@@ -85,10 +86,14 @@ class Alertas {
     } catch (_) {}
   }
 
-  static Future<void> avisar(String texto, {IconData icono = Icons.warning_amber_rounded}) async {
+  static Future<void> avisar(
+    String texto, {
+    IconData icono = Icons.warning_amber_rounded,
+    Color? colorEstado,
+  }) async {
     Tacto.aviso();
     final contexto = Reposo.i.navigatorKey.currentContext;
-    if (contexto != null) Avisos.mostrar(contexto, texto, icono: icono);
+    if (contexto != null) Avisos.mostrar(contexto, texto, icono: icono, colorEstado: colorEstado);
     Voz.i.decir(texto, forzar: true);
     if (_notificacionesListas) {
       try {
@@ -158,7 +163,10 @@ class VigilanteCasa {
       final antes = _antes[e.id];
       if (antes != null && antes != 'on' && e.state == 'on') {
         final clave = _tipos[e.attributes['device_class']]!;
-        Alertas.avisar(t(clave, {'n': e.name}));
+        Alertas.avisar(
+          t(clave, {'n': e.name}),
+          colorEstado: AureColors.alertaCritica,
+        );
       }
       _antes[e.id] = e.state;
     }

@@ -140,11 +140,11 @@ class _SceneEditorState extends State<SceneEditor> {
                           fillColor: AureColors.panel,
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: AureColors.linea),
+                            borderSide: BorderSide(color: AureColors.linea),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: AureColors.dorado),
+                            borderSide: BorderSide(color: AureColors.dorado),
                           ),
                         ),
                       ),
@@ -295,7 +295,7 @@ class _SceneEditorState extends State<SceneEditor> {
                 children: [
                   IconButton(
                     onPressed: () => setState(() => a.temperatura -= 0.5),
-                    icon: const Icon(Icons.remove, color: AureColors.dorado),
+                    icon: Icon(Icons.remove, color: AureColors.dorado),
                   ),
                   Expanded(
                     child: Center(
@@ -304,7 +304,7 @@ class _SceneEditorState extends State<SceneEditor> {
                   ),
                   IconButton(
                     onPressed: () => setState(() => a.temperatura += 0.5),
-                    icon: const Icon(Icons.add, color: AureColors.dorado),
+                    icon: Icon(Icons.add, color: AureColors.dorado),
                   ),
                 ],
               ),

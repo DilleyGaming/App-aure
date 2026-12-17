@@ -6,20 +6,21 @@ import '../theme.dart';
 enum AureIcono { casa, habitaciones, escenas, ajustes, luz, persiana, clima, musica, enchufe, ventilador }
 
 class AureIcon extends StatelessWidget {
-  const AureIcon(this.icono, {super.key, this.size = 24, this.color = AureColors.dorado, this.relleno = false});
+  const AureIcon(this.icono, {super.key, this.size = 24, this.color, this.relleno = false});
 
   final AureIcono icono;
   final double size;
-  final Color color;
+  final Color? color;
 
   /// Versión "encendida" (con detalle relleno).
   final bool relleno;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = color ?? AureColors.dorado;
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _IconoPainter(icono, color, relleno)),
+      child: CustomPaint(painter: _IconoPainter(icono, resolvedColor, relleno)),
     );
   }
 }

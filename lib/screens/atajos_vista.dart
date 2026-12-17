@@ -27,13 +27,13 @@ class SeccionAtajos extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.record_voice_over_outlined, color: AureColors.dorado),
+                  Icon(Icons.record_voice_over_outlined, color: AureColors.dorado),
                   const SizedBox(width: 14),
                   Expanded(child: Text(t('atajo.titulo'), style: sans(16, weight: FontWeight.w500))),
                   IconButton(
                     tooltip: t('atajo.nuevo'),
                     onPressed: () => abrirEditorAtajo(context, home),
-                    icon: const Icon(Icons.add_circle_outline, color: AureColors.dorado),
+                    icon: Icon(Icons.add_circle_outline, color: AureColors.dorado),
                   ),
                 ],
               ),
@@ -54,7 +54,7 @@ class SeccionAtajos extends StatelessWidget {
                           Tacto.toque();
                           await home.borrarAutomatizacion(a.$1);
                         },
-                        icon: const Icon(Icons.close, size: 18, color: AureColors.gris),
+                        icon: Icon(Icons.close, size: 18, color: AureColors.gris),
                       ),
                     ],
                   ),
@@ -127,11 +127,11 @@ class _EditorAtajoState extends State<_EditorAtajo> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AureColors.linea),
+          borderSide: BorderSide(color: AureColors.linea),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AureColors.dorado),
+          borderSide: BorderSide(color: AureColors.dorado),
         ),
       );
 
@@ -178,7 +178,7 @@ class _EditorAtajoState extends State<_EditorAtajo> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: AureColors.dorado, borderRadius: BorderRadius.circular(26)),
                 child: _guardando
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AureColors.negro))
+                    ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AureColors.negro))
                     : Text(t('atajo.guardar'), style: sans(16, weight: FontWeight.w600, color: AureColors.negro)),
               ),
             ),
