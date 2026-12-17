@@ -77,10 +77,10 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK de Auré"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk
       - name: Publicar APK aislado de esta prueba
-        if: github.ref == 'refs/heads/feat/aure-priorities-reversible'
+        if: github.ref == 'refs/heads/feat/aure-home-admin-and-aliases'
         shell: bash
         run: |
-          rama=apk-pruebas-aure-priorities
+          rama=apk-pruebas-aure-home-admin
           mkdir -p /tmp/apk-prueba
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/apk-prueba/Aure-prueba.apk
           cd /tmp/apk-prueba
