@@ -679,6 +679,24 @@ const _textos = <String, List<String>>{
     'نصيحة: خصّص أجهزتك للغرف في Home Assistant (الإعدادات ← المناطق) وستظهر هنا مرتّبة.',
   ],
 
+  // Administración visual (solo propietarios)
+  'admin.confirmar': ['Confirmar cambio', 'Confirm change', 'تأكيد التغيير'],
+  'admin.aplicar': ['Aplicar', 'Apply', 'تطبيق'],
+  'admin.aplicado': ['Cambio aplicado', 'Change applied', 'تم تطبيق التغيير'],
+  'admin.deshacer': ['Deshacer', 'Undo', 'تراجع'],
+  'admin.confirmarDeshacer': ['Confirmar deshacer', 'Confirm undo', 'تأكيد التراجع'],
+  'admin.deshacido': ['Cambio deshecho', 'Change undone', 'تم التراجع عن التغيير'],
+  'admin.error': ['No se ha podido completar el cambio', 'The change could not be completed', 'تعذر إكمال التغيير'],
+  'admin.cambiarNombre': ['Cambiar nombre', 'Change name', 'تغيير الاسم'],
+  'admin.mover': ['Mover a otra estancia', 'Move to another room', 'نقل إلى غرفة أخرى'],
+  'admin.color': ['Color', 'Colour', 'اللون'],
+  'admin.aliases': ['También se llama…', 'Also known as…', 'يُسمى أيضًا…'],
+  'admin.aliasesAyuda': ['Nombres separados por comas', 'Names separated by commas', 'أسماء مفصولة بفواصل'],
+  'admin.sinAliases': ['Sin otros nombres', 'No other names', 'لا أسماء أخرى'],
+  'admin.crearEstancia': ['Crear estancia', 'Create room', 'إنشاء غرفة'],
+  'admin.renombrarEstancia': ['Renombrar estancia', 'Rename room', 'إعادة تسمية الغرفة'],
+  'admin.borrarEstancia': ['Borrar estancia', 'Delete room', 'حذف الغرفة'],
+
   // Escenas
   'esc.subtitulo': [
     'Toda la casa cambia con un solo toque',

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../ha/ha_home.dart';
+import '../home_admin.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/device_tile.dart';
 import '../widgets/fondo.dart';
+import '../widgets/home_admin_ui.dart';
 import '../widgets/room_art.dart';
 import '../widgets/shimmer.dart';
 
@@ -17,15 +19,18 @@ class Habitacion {
   final String nombre;
   final List<HaEntity> aparatos;
 
-  int get encendidos => aparatos.where((e) => e.isOn || e.state == 'open' || e.state == 'playing').length;
+  int get encendidos => aparatos
+      .where((e) => e.isOn || e.state == 'open' || e.state == 'playing')
+      .length;
 
   String get etiqueta => 'habitacion-${areaId ?? 'otros'}';
 }
 
 List<Habitacion> habitacionesDe(HaHome home) {
   final lista = <Habitacion>[
-    for (final a in home.areas) Habitacion(a.id, a.name, home.inAreaVisible(a.id)),
-  ].where((h) => h.aparatos.isNotEmpty).toList();
+    for (final a in home.areas)
+      Habitacion(a.id, a.name, home.inAreaVisible(a.id)),
+  ];
   final otros = home.inAreaVisible(null);
   if (otros.isNotEmpty) lista.add(Habitacion(null, t('hab.otros'), otros));
   return lista;
@@ -39,7 +44,8 @@ void abrirHabitacion(BuildContext context, HaHome home, Habitacion h) {
       reverseTransitionDuration: const Duration(milliseconds: 420),
       pageBuilder: (_, __, ___) => RoomPage(home: home, habitacion: h),
       transitionsBuilder: (_, anim, __, child) => FadeTransition(
-        opacity: CurvedAnimation(parent: anim, curve: const Interval(0.2, 1, curve: Curves.easeOut)),
+        opacity: CurvedAnimation(
+            parent: anim, curve: const Interval(0.2, 1, curve: Curves.easeOut)),
         child: child,
       ),
     ),
@@ -65,7 +71,10 @@ class RoomPage extends StatelessWidget {
             listenable: home,
             builder: (context, _) {
               final aparatos = home.inAreaVisible(h.areaId);
-              final luces = aparatos.where((e) => e.domain == 'light' && e.isOn).map((e) => e.id).toList();
+              final luces = aparatos
+                  .where((e) => e.domain == 'light' && e.isOn)
+                  .map((e) => e.id)
+                  .toList();
               final encendida = luces.isNotEmpty;
               return Center(
                 child: ConstrainedBox(
@@ -92,23 +101,30 @@ class RoomPage extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         h.nombre,
-                                        style: serif(h.areaId == null ? 28 : 34),
+                                        style:
+                                            serif(h.areaId == null ? 28 : 34),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        t('hab.activos', {'a': '${aparatos.where((e) => e.isOn || e.state == 'open' || e.state == 'playing').length}', 'n': '${aparatos.length}'}),
+                                        t('hab.activos', {
+                                          'a':
+                                              '${aparatos.where((e) => e.isOn || e.state == 'open' || e.state == 'playing').length}',
+                                          'n': '${aparatos.length}'
+                                        }),
                                         style: sans(14, color: AureColors.gris),
                                       ),
                                     ],
                                   ),
                                 ),
-                                IlustracionEstancia(tipoEstancia(h.nombre), encendida: encendida, alto: 72),
+                                IlustracionEstancia(tipoEstancia(h.nombre),
+                                    encendida: encendida, alto: 72),
                               ],
                             ),
                           ),
@@ -120,9 +136,11 @@ class RoomPage extends StatelessWidget {
                           child: TextButton(
                             onPressed: () {
                               Tacto.encender();
-                              home.service('light', 'turn_off', {'entity_id': luces});
+                              home.service(
+                                  'light', 'turn_off', {'entity_id': luces});
                             },
-                            child: Text(t('hab.apagarLuces'), style: sans(14, color: AureColors.dorado)),
+                            child: Text(t('hab.apagarLuces'),
+                                style: sans(14, color: AureColors.dorado)),
                           ),
                         )
                       else
@@ -130,7 +148,8 @@ class RoomPage extends StatelessWidget {
                       for (final e in aparatos)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: DeviceTile(key: ValueKey(e.id), entity: e, home: home),
+                          child: DeviceTile(
+                              key: ValueKey(e.id), entity: e, home: home),
                         ),
                     ],
                   ),
@@ -154,7 +173,8 @@ class RoomsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var lista = habitacionesDe(home);
-    if (limite != null && lista.length > limite!) lista = lista.take(limite!).toList();
+    if (limite != null && lista.length > limite!)
+      lista = lista.take(limite!).toList();
     if (lista.isEmpty) {
       if (home.status == HaStatus.connecting) {
         return const Siluetas(cantidad: 2, alto: 150);
@@ -176,34 +196,50 @@ class RoomsGrid extends StatelessWidget {
           childAspectRatio: 1.05,
           children: [
             for (final h in lista)
-              Pressable(
-                label: h.nombre,
-                onTap: () => abrirHabitacion(context, home, h),
-                child: Hero(
-                  tag: h.etiqueta,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      padding: const EdgeInsets.all(16),
-                      decoration: aureCard(active: h.encendidos > 0, radius: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Center(
-                              child: IlustracionEstancia(tipoEstancia(h.nombre), encendida: h.encendidos > 0, alto: 56),
+              GestureDetector(
+                onLongPress: home.esPropietario && h.areaId != null
+                    ? () => _administrarArea(context, home, h)
+                    : null,
+                child: Pressable(
+                  label: h.nombre,
+                  onTap: () => abrirHabitacion(context, home, h),
+                  child: Hero(
+                    tag: h.etiqueta,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 400),
+                        padding: const EdgeInsets.all(16),
+                        decoration:
+                            aureCard(active: h.encendidos > 0, radius: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Center(
+                                child: IlustracionEstancia(
+                                    tipoEstancia(h.nombre),
+                                    encendida: h.encendidos > 0,
+                                    alto: 56),
+                              ),
                             ),
-                          ),
-                          Text(h.nombre, style: serif(19), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          const SizedBox(height: 2),
-                          Text(
-                            h.encendidos == 0
-                                ? t('hab.aparatos', {'n': '${h.aparatos.length}'})
-                                : t('hab.activos', {'a': '${h.encendidos}', 'n': '${h.aparatos.length}'}),
-                            style: sans(13, color: AureColors.gris),
-                          ),
-                        ],
+                            Text(h.nombre,
+                                style: serif(19),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 2),
+                            Text(
+                              h.encendidos == 0
+                                  ? t('hab.aparatos',
+                                      {'n': '${h.aparatos.length}'})
+                                  : t('hab.activos', {
+                                      'a': '${h.encendidos}',
+                                      'n': '${h.aparatos.length}'
+                                    }),
+                              style: sans(13, color: AureColors.gris),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -227,11 +263,23 @@ class RoomsTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: home,
       builder: (context, _) {
-        final sinAreas = home.devices.isNotEmpty && home.devices.every((e) => home.areaOf(e.id) == null);
+        final sinAreas = home.devices.isNotEmpty &&
+            home.devices.every((e) => home.areaOf(e.id) == null);
         return ListView(
           padding: const EdgeInsets.fromLTRB(22, 34, 22, 40),
           children: [
-            Encabezado(t('nav.habitaciones'), subtitulo: t('hab.subtitulo')),
+            Encabezado(
+              t('nav.habitaciones'),
+              subtitulo: t('hab.subtitulo'),
+              accion: home.esPropietario
+                  ? IconButton(
+                      key: const ValueKey('crear-estancia'),
+                      tooltip: t('admin.crearEstancia'),
+                      onPressed: () => _crearArea(context, home),
+                      icon: const Icon(Icons.add_home_outlined),
+                    )
+                  : null,
+            ),
             const SizedBox(height: 20),
             RoomsGrid(home: home),
             if (sinAreas) ...[
@@ -239,12 +287,59 @@ class RoomsTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: aureCard(radius: 16),
-                child: Text(t('hab.consejo'), style: sans(14, color: AureColors.gris)),
+                child: Text(t('hab.consejo'),
+                    style: sans(14, color: AureColors.gris)),
               ),
             ],
           ],
         );
       },
     );
+  }
+}
+
+Future<void> _crearArea(BuildContext context, HaHome home) async {
+  final name = await pedirTexto(context, t('admin.crearEstancia'));
+  if (name != null && context.mounted) {
+    await confirmarAccionAdministrativa(
+        context, home, HomeAdminAction.createArea(name));
+  }
+}
+
+Future<void> _administrarArea(
+    BuildContext context, HaHome home, Habitacion room) async {
+  final option = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: AureColors.panelAlto,
+    builder: (sheetContext) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(room.nombre, style: serif(22))),
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: Text(t('admin.renombrarEstancia')),
+            onTap: () => Navigator.pop(sheetContext, 'rename'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(t('admin.borrarEstancia')),
+            onTap: () => Navigator.pop(sheetContext, 'delete'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (!context.mounted || option == null) return;
+  if (option == 'rename') {
+    final name = await pedirTexto(context, t('admin.renombrarEstancia'),
+        initial: room.nombre);
+    if (name != null && context.mounted) {
+      await confirmarAccionAdministrativa(
+          context, home, HomeAdminAction.renameArea(room.nombre, name));
+    }
+  } else if (option == 'delete') {
+    await confirmarAccionAdministrativa(
+        context, home, HomeAdminAction.deleteArea(room.nombre));
   }
 }

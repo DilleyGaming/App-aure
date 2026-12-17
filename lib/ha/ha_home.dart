@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../costumbres.dart';
+import '../home_admin.dart';
 import '../i18n.dart';
 import '../seguridad/politica_conexion.dart';
 import '../uso.dart';
@@ -40,7 +41,8 @@ class HaEntity {
   Color? get rgb {
     final c = attributes['rgb_color'];
     if (c is List && c.length >= 3) {
-      return Color.fromARGB(255, (c[0] as num).toInt(), (c[1] as num).toInt(), (c[2] as num).toInt());
+      return Color.fromARGB(255, (c[0] as num).toInt(), (c[1] as num).toInt(),
+          (c[2] as num).toInt());
     }
     return null;
   }
@@ -118,7 +120,19 @@ class HaHome extends ChangeNotifier {
   List<String> guestScopes;
   final http.Client _http;
 
-  static const controlables = {'light', 'switch', 'cover', 'climate', 'media_player', 'fan'};
+  late final HomeAdminClient homeAdmin = HomeAdminClient(
+    baseUrl: () => baseUrl,
+    homeAssistantToken: () => token,
+  );
+
+  static const controlables = {
+    'light',
+    'switch',
+    'cover',
+    'climate',
+    'media_player',
+    'fan'
+  };
 
   final Map<String, HaEntity> entities = {};
   List<HaArea> areas = [];
@@ -129,11 +143,15 @@ class HaHome extends ChangeNotifier {
   String? error;
 
   /// Quien quiera enterarse de eventos personalizados de Home Assistant (permisos, etc.).
-  final List<void Function(String tipo, Map<String, dynamic> datos)> _oyentesEvento = [];
+  final List<void Function(String tipo, Map<String, dynamic> datos)>
+      _oyentesEvento = [];
 
-  void escucharEventos(void Function(String tipo, Map<String, dynamic> datos) oyente) => _oyentesEvento.add(oyente);
+  void escucharEventos(
+          void Function(String tipo, Map<String, dynamic> datos) oyente) =>
+      _oyentesEvento.add(oyente);
 
-  void dejarDeEscucharEventos(void Function(String tipo, Map<String, dynamic> datos) oyente) =>
+  void dejarDeEscucharEventos(
+          void Function(String tipo, Map<String, dynamic> datos) oyente) =>
       _oyentesEvento.remove(oyente);
 
   /// Última frase oída por cada estancia (según los puntos de voz del techo).
@@ -142,12 +160,16 @@ class HaHome extends ChangeNotifier {
   // Quién está conectado
   String? usuarioNombre;
   bool esAdmin = false;
+
+  /// Administrar aparatos y estancias exige propietario, no solo administrador.
+  bool esPropietario = false;
   List<Persona> personas = [];
 
   final Map<String, String> _areaDirecta = {};
   final Map<String, String> _areaDispositivo = {};
   final Map<String, String> _dispositivoDe = {};
   final Map<String, String> _plataformaDe = {};
+  final Map<String, List<String>> _aliasesDe = {};
   final Map<String, String> _fabricanteDispositivo = {};
   final Map<String, String> _modeloDispositivo = {};
   List<RegistroDispositivo> _registroDispositivos = const [];
@@ -161,7 +183,8 @@ class HaHome extends ChangeNotifier {
   List<AccionLocal> get accionesRecientes => List.unmodifiable(_acciones);
   AccionLocal? get ultimoFalloAccion {
     for (final accion in _acciones.reversed) {
-      if (accion.resultado == ResultadoAccion.rechazada || accion.resultado == ResultadoAccion.sinConfirmacion) {
+      if (accion.resultado == ResultadoAccion.rechazada ||
+          accion.resultado == ResultadoAccion.sinConfirmacion) {
         return accion;
       }
     }
@@ -170,7 +193,9 @@ class HaHome extends ChangeNotifier {
 
   void descartarFallosAccion() {
     _acciones.removeWhere(
-      (a) => a.resultado == ResultadoAccion.rechazada || a.resultado == ResultadoAccion.sinConfirmacion,
+      (a) =>
+          a.resultado == ResultadoAccion.rechazada ||
+          a.resultado == ResultadoAccion.sinConfirmacion,
     );
     _avisar();
   }
@@ -208,7 +233,8 @@ class HaHome extends ChangeNotifier {
 
   void _ponerDetalle(String titulo, String texto) {
     if (texto.trim().isEmpty) return;
-    detalle.value = Detalle(titulo.trim().isEmpty ? 'Auré' : titulo.trim(), texto.trim(), DateTime.now());
+    detalle.value = Detalle(titulo.trim().isEmpty ? 'Auré' : titulo.trim(),
+        texto.trim(), DateTime.now());
   }
 
   /// Haspeer también puede dejar el detalle como notificación de Home Assistant: se recoge aquí.
@@ -230,7 +256,9 @@ class HaHome extends ChangeNotifier {
         if (primera || tipo == 'removed') continue;
         final titulo = (n['title'] ?? '').toString();
         final texto = (n['message'] ?? '').toString();
-        if (RegExp(r'aur[eé]|haspeer|detalle|completo', caseSensitive: false).hasMatch('$clave $titulo') || texto.length > 400) {
+        if (RegExp(r'aur[eé]|haspeer|detalle|completo', caseSensitive: false)
+                .hasMatch('$clave $titulo') ||
+            texto.length > 400) {
           _ponerDetalle(titulo, texto);
         }
       }
@@ -243,7 +271,8 @@ class HaHome extends ChangeNotifier {
   bool ultimaFueAccion = false;
 
   /// Petición directa por la conexión abierta (para pantallas como la lista de la compra).
-  Future<dynamic> pedirWs(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) =>
+  Future<dynamic> pedirWs(Map<String, dynamic> mensaje,
+          {Duration espera = const Duration(seconds: 10)}) =>
       _pedir(mensaje, espera: espera);
 
   Map<String, String> get _headers => {
@@ -268,7 +297,8 @@ class HaHome extends ChangeNotifier {
     if (renovar != null) {
       await _renovarToken();
       // Los tokens de sesión duran 30 minutos: se renuevan antes de que caduquen.
-      _renovacion = Timer.periodic(const Duration(minutes: 20), (_) => _renovarToken());
+      _renovacion =
+          Timer.periodic(const Duration(minutes: 20), (_) => _renovarToken());
     }
     await _cargarEstados();
     await _cargarNombre();
@@ -284,7 +314,8 @@ class HaHome extends ChangeNotifier {
         issuer.fragment.isNotEmpty ||
         (issuer.path.isNotEmpty && issuer.path != '/') ||
         issuer.hasQuery ||
-        !const {443, 8443, 10000}.contains(issuer.hasPort ? issuer.port : 443)) {
+        !const {443, 8443, 10000}
+            .contains(issuer.hasPort ? issuer.port : 443)) {
       _fallo(t('conectar.direccionInsegura'));
       return;
     }
@@ -296,7 +327,8 @@ class HaHome extends ChangeNotifier {
     if (status == HaStatus.error) return;
     await _cargarEstadosGuest();
     if (status != HaStatus.error) {
-      _guestPolling = Timer.periodic(const Duration(seconds: 7), (_) => unawaited(_cargarEstadosGuest()));
+      _guestPolling = Timer.periodic(
+          const Duration(seconds: 7), (_) => unawaited(_cargarEstadosGuest()));
     }
   }
 
@@ -306,32 +338,42 @@ class HaHome extends ChangeNotifier {
           .get(Uri.parse('$baseUrl/v1/guest/session'), headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 401) return _guestCaducado();
-      if (res.statusCode != 200) return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
+      if (res.statusCode != 200)
+        return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
       final root = jsonDecode(res.body);
       if (root is! Map) return _fallo(t('conectar.fallo'));
       final data = root['session'] is Map ? root['session'] as Map : root;
       final expires = (data['expires_at'] as num?)?.toInt();
-      if (expires != null) guestExpiresAt = DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true);
+      if (expires != null)
+        guestExpiresAt =
+            DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true);
       final serverAreas = data['areas'];
-      if (serverAreas is List) soloAreas = serverAreas.map((e) => e.toString()).toSet();
+      if (serverAreas is List)
+        soloAreas = serverAreas.map((e) => e.toString()).toSet();
       final serverScopes = data['scopes'];
-      if (serverScopes is List) guestScopes = serverScopes.map((e) => e.toString()).toList(growable: false);
-      if (guestExpiresAt != null && !guestExpiresAt!.isAfter(DateTime.now())) _guestCaducado();
+      if (serverScopes is List)
+        guestScopes =
+            serverScopes.map((e) => e.toString()).toList(growable: false);
+      if (guestExpiresAt != null && !guestExpiresAt!.isAfter(DateTime.now()))
+        _guestCaducado();
     } catch (_) {
       _fallo(t('error.conexion'));
     }
   }
 
   Future<void> _cargarEstadosGuest() async {
-    if (_cerrado || (status == HaStatus.error && error == t('inv.caducadoTuyo'))) return;
+    if (_cerrado ||
+        (status == HaStatus.error && error == t('inv.caducadoTuyo'))) return;
     try {
       final res = await _http
           .get(Uri.parse('$baseUrl/v1/guest/entities'), headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 401) return _guestCaducado();
-      if (res.statusCode != 200) return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
+      if (res.statusCode != 200)
+        return _fallo(t('error.respuesta', {'c': '${res.statusCode}'}));
       final root = jsonDecode(res.body);
-      if (root is! Map || root['entities'] is! List) return _fallo(t('conectar.fallo'));
+      if (root is! Map || root['entities'] is! List)
+        return _fallo(t('conectar.fallo'));
       final nuevas = <String, HaEntity>{};
       final nombresArea = <String, String>{};
       _areaDirecta.clear();
@@ -343,7 +385,8 @@ class HaHome extends ChangeNotifier {
         final areaName = s['area_name']?.toString();
         if (areaId != null && areaId.isNotEmpty) {
           _areaDirecta[id] = areaId;
-          if (areaName != null && areaName.isNotEmpty) nombresArea[areaId] = areaName;
+          if (areaName != null && areaName.isNotEmpty)
+            nombresArea[areaId] = areaName;
         }
         nuevas[id] = HaEntity(
           id,
@@ -354,8 +397,9 @@ class HaHome extends ChangeNotifier {
       entities
         ..clear()
         ..addAll(nuevas);
-      areas = [for (final entry in nombresArea.entries) HaArea(entry.key, entry.value)]
-        ..sort((a, b) => a.name.compareTo(b.name));
+      areas = [
+        for (final entry in nombresArea.entries) HaArea(entry.key, entry.value)
+      ]..sort((a, b) => a.name.compareTo(b.name));
       _areasListas = true;
       _dispositivosListos = true;
       _entidadesListas = true;
@@ -381,7 +425,9 @@ class HaHome extends ChangeNotifier {
           .get(Uri.parse('$baseUrl/api/config'), headers: _headers)
           .timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
-        final n = (jsonDecode(res.body) as Map<String, dynamic>)['location_name']?.toString();
+        final n =
+            (jsonDecode(res.body) as Map<String, dynamic>)['location_name']
+                ?.toString();
         if (n != null && n.isNotEmpty) nombreCasa = n;
       }
     } catch (_) {}
@@ -418,7 +464,8 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Dirección de casa o de fuera que se está usando ahora.
-  bool get usandoFuera => _direcciones.length > 1 && baseUrl != _direcciones.first;
+  bool get usandoFuera =>
+      _direcciones.length > 1 && baseUrl != _direcciones.first;
 
   bool _normalizarDirecciones() {
     if (_direcciones.isEmpty) return false;
@@ -457,7 +504,9 @@ class HaHome extends ChangeNotifier {
 
   Future<bool> _renovarToken() async {
     final r = renovar;
-    if (r == null || !_normalizarDirecciones() || !_direcciones.contains(baseUrl)) return false;
+    if (r == null ||
+        !_normalizarDirecciones() ||
+        !_direcciones.contains(baseUrl)) return false;
     try {
       final nuevo = await r(baseUrl);
       if (nuevo != null) {
@@ -541,7 +590,8 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Envía un mensaje y espera la respuesta (null si falla o tarda demasiado).
-  Future<dynamic> _pedir(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) {
+  Future<dynamic> _pedir(Map<String, dynamic> mensaje,
+      {Duration espera = const Duration(seconds: 10)}) {
     final ws = _ws;
     if (ws == null) return Future.value(null);
     final id = ++_siguienteId;
@@ -554,7 +604,8 @@ class HaHome extends ChangeNotifier {
     });
   }
 
-  Future<bool?> _pedirAccion(Map<String, dynamic> mensaje, {Duration espera = const Duration(seconds: 10)}) {
+  Future<bool?> _pedirAccion(Map<String, dynamic> mensaje,
+      {Duration espera = const Duration(seconds: 10)}) {
     final ws = _ws;
     if (ws == null) return Future.value(null);
     final id = ++_siguienteId;
@@ -567,7 +618,8 @@ class HaHome extends ChangeNotifier {
     });
   }
 
-  void _enviar(Map<String, dynamic> mensaje, [void Function(dynamic)? alResponder]) {
+  void _enviar(Map<String, dynamic> mensaje,
+      [void Function(dynamic)? alResponder]) {
     final ws = _ws;
     if (ws == null) return;
     final id = ++_siguienteId;
@@ -600,17 +652,21 @@ class HaHome extends ChangeNotifier {
       case 'result':
         final flujoR = _flujos[msg['id']];
         if (flujoR != null) {
-          if (msg['success'] != true) flujoR({'type': 'error', 'data': msg['error']});
+          if (msg['success'] != true)
+            flujoR({'type': 'error', 'data': msg['error']});
           return;
         }
         final accionPendiente = _esperasAccion.remove(msg['id']);
         if (accionPendiente != null) {
-          if (!accionPendiente.isCompleted) accionPendiente.complete(msg['success'] == true);
+          if (!accionPendiente.isCompleted)
+            accionPendiente.complete(msg['success'] == true);
           return;
         }
         final espera = _esperas.remove(msg['id']);
         if (espera != null) {
-          if (!espera.isCompleted) espera.complete(msg['success'] == true ? (msg['result'] ?? true) : null);
+          if (!espera.isCompleted)
+            espera.complete(
+                msg['success'] == true ? (msg['result'] ?? true) : null);
           return;
         }
         final cb = _pendientes.remove(msg['id']);
@@ -625,10 +681,14 @@ class HaHome extends ChangeNotifier {
         final evento = msg['event'];
         if (evento is Map && evento['event_type'] == 'aure_detalle') {
           final d = evento['data'];
-          if (d is Map) _ponerDetalle((d['titulo'] ?? '').toString(), (d['texto'] ?? '').toString());
+          if (d is Map)
+            _ponerDetalle(
+                (d['titulo'] ?? '').toString(), (d['texto'] ?? '').toString());
         }
-        if (evento is Map && (evento['event_type'] as String? ?? '').startsWith('aure_')) {
-          final datos = Map<String, dynamic>.from((evento['data'] as Map?) ?? {});
+        if (evento is Map &&
+            (evento['event_type'] as String? ?? '').startsWith('aure_')) {
+          final datos =
+              Map<String, dynamic>.from((evento['data'] as Map?) ?? {});
           for (final oyente in List.of(_oyentesEvento)) {
             oyente(evento['event_type'] as String, datos);
           }
@@ -638,7 +698,9 @@ class HaHome extends ChangeNotifier {
           final datos = evento['data'];
           if (datos is Map && datos['text'] != null) {
             final dispositivo = datos['device_id']?.toString();
-            fraseOida[dispositivo == null ? null : _areaDispositivo[dispositivo]] = datos['text'].toString();
+            fraseOida[dispositivo == null
+                ? null
+                : _areaDispositivo[dispositivo]] = datos['text'].toString();
             _avisar();
           }
           return;
@@ -663,8 +725,10 @@ class HaHome extends ChangeNotifier {
     // Los puntos de voz (reSpeaker con ESPHome) envían el texto que han oído.
     _enviar({'type': 'subscribe_events', 'event_type': 'esphome.stt_text'});
     // Solicitudes de permiso (solo las recibe el propietario, que es administrador).
-    _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_solicitado'});
-    _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
+    _enviar(
+        {'type': 'subscribe_events', 'event_type': 'aure_permiso_solicitado'});
+    _enviar(
+        {'type': 'subscribe_events', 'event_type': 'aure_permiso_respuesta'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_permiso_auto'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_pedido'});
     _enviar({'type': 'subscribe_events', 'event_type': 'aure_detalle'});
@@ -684,6 +748,7 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'auth/current_user'}, (r) {
       usuarioNombre = r['name'] as String?;
       esAdmin = r['is_admin'] == true;
+      esPropietario = r['is_owner'] == true;
       _avisar();
     });
     _enviar({'type': 'person/list'}, (r) {
@@ -708,7 +773,8 @@ class HaHome extends ChangeNotifier {
     _enviar({'type': 'config/area_registry/list'}, (r) {
       areas = [
         for (final a in r as List)
-          if (soloAreas == null || soloAreas!.contains(a['area_id'])) HaArea(a['area_id'] as String, a['name'] as String),
+          if (soloAreas == null || soloAreas!.contains(a['area_id']))
+            HaArea(a['area_id'] as String, a['name'] as String),
       ];
       _areasListas = true;
       _avisar();
@@ -718,15 +784,19 @@ class HaHome extends ChangeNotifier {
       _fabricanteDispositivo.clear();
       _modeloDispositivo.clear();
       final lista = r as List;
-      _registroDispositivos = [for (final d in lista) RegistroDispositivo.desde(d as Map)];
+      _registroDispositivos = [
+        for (final d in lista) RegistroDispositivo.desde(d as Map)
+      ];
       for (final d in lista) {
         final id = d['id'] as String;
         final area = d['area_id'];
         if (area != null) _areaDispositivo[id] = area as String;
         final fabricante = d['manufacturer']?.toString();
         final modelo = d['model']?.toString();
-        if (fabricante != null && fabricante.isNotEmpty) _fabricanteDispositivo[id] = fabricante;
-        if (modelo != null && modelo.isNotEmpty) _modeloDispositivo[id] = modelo;
+        if (fabricante != null && fabricante.isNotEmpty)
+          _fabricanteDispositivo[id] = fabricante;
+        if (modelo != null && modelo.isNotEmpty)
+          _modeloDispositivo[id] = modelo;
       }
       _dispositivosListos = true;
       _avisar();
@@ -735,14 +805,26 @@ class HaHome extends ChangeNotifier {
       _areaDirecta.clear();
       _dispositivoDe.clear();
       _plataformaDe.clear();
+      _aliasesDe.clear();
       final lista = r as List;
-      _registroEntidades = [for (final e in lista) RegistroEntidad.desde(e as Map)];
+      _registroEntidades = [
+        for (final e in lista) RegistroEntidad.desde(e as Map)
+      ];
       for (final e in lista) {
         final id = e['entity_id'] as String;
         if (e['area_id'] != null) _areaDirecta[id] = e['area_id'] as String;
-        if (e['device_id'] != null) _dispositivoDe[id] = e['device_id'] as String;
+        if (e['device_id'] != null)
+          _dispositivoDe[id] = e['device_id'] as String;
         final plataforma = e['platform']?.toString();
-        if (plataforma != null && plataforma.isNotEmpty) _plataformaDe[id] = plataforma;
+        if (plataforma != null && plataforma.isNotEmpty)
+          _plataformaDe[id] = plataforma;
+        final aliases = e['aliases'];
+        if (aliases is List) {
+          _aliasesDe[id] = aliases
+              .map((a) => a.toString())
+              .where((a) => a.trim().isNotEmpty)
+              .toList();
+        }
       }
       _entidadesListas = true;
       _avisar();
@@ -778,12 +860,71 @@ class HaHome extends ChangeNotifier {
     _guestPolling?.cancel();
     _ws?.close();
     _http.close();
+    homeAdmin.close();
     super.dispose();
   }
 
   // ---------- Consultas ----------
 
-  String? areaOf(String entityId) => _areaDirecta[entityId] ?? _areaDispositivo[_dispositivoDe[entityId]];
+  String? areaOf(String entityId) =>
+      _areaDirecta[entityId] ?? _areaDispositivo[_dispositivoDe[entityId]];
+
+  List<String> aliasesOf(String entityId) =>
+      List.unmodifiable(_aliasesDe[entityId] ?? const <String>[]);
+
+  /// Recarga inventario y estancias después de `applied` o `undone`.
+  Future<void> refrescarAdministracion() async {
+    final resultados = await Future.wait<dynamic>([
+      _pedir({'type': 'config/area_registry/list'}),
+      _pedir({'type': 'config/device_registry/list'}),
+      _pedir({'type': 'config/entity_registry/list'}),
+    ]);
+    final nuevasAreas = resultados[0];
+    if (nuevasAreas is List) {
+      areas = [
+        for (final a in nuevasAreas)
+          if (a is Map && a['area_id'] is String && a['name'] is String)
+            HaArea(a['area_id'] as String, a['name'] as String),
+      ];
+      _areasListas = true;
+    }
+    final dispositivos = resultados[1];
+    if (dispositivos is List) {
+      _areaDispositivo.clear();
+      _registroDispositivos = [
+        for (final d in dispositivos.whereType<Map>())
+          RegistroDispositivo.desde(d)
+      ];
+      for (final d in dispositivos.whereType<Map>()) {
+        final id = d['id']?.toString();
+        final area = d['area_id']?.toString();
+        if (id != null && area != null) _areaDispositivo[id] = area;
+      }
+      _dispositivosListos = true;
+    }
+    final entidades = resultados[2];
+    if (entidades is List) {
+      _areaDirecta.clear();
+      _dispositivoDe.clear();
+      _aliasesDe.clear();
+      _registroEntidades = [
+        for (final e in entidades.whereType<Map>()) RegistroEntidad.desde(e)
+      ];
+      for (final e in entidades.whereType<Map>()) {
+        final id = e['entity_id']?.toString();
+        if (id == null) continue;
+        if (e['area_id'] != null) _areaDirecta[id] = e['area_id'].toString();
+        if (e['device_id'] != null)
+          _dispositivoDe[id] = e['device_id'].toString();
+        final aliases = e['aliases'];
+        if (aliases is List)
+          _aliasesDe[id] = aliases.map((a) => a.toString()).toList();
+      }
+      _entidadesListas = true;
+    }
+    await _cargarEstados();
+    _avisar();
+  }
 
   String? areaName(String? areaId) {
     if (areaId == null) return null;
@@ -793,17 +934,20 @@ class HaHome extends ChangeNotifier {
     return null;
   }
 
-  bool get registrosListos => _areasListas && _dispositivosListos && _entidadesListas;
+  bool get registrosListos =>
+      _areasListas && _dispositivosListos && _entidadesListas;
 
   Map<String, EstadoInventario> get _estadosInventario => {
-        for (final e in entities.values) e.id: EstadoInventario.desde(e.id, e.state, e.attributes),
+        for (final e in entities.values)
+          e.id: EstadoInventario.desde(e.id, e.state, e.attributes),
       };
 
   List<DispositivoFisico> get inventarioFisico {
     final remotos = entities.values
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .toList(growable: false);
-    final relacionado = relacionTeleUnica(remotos.map((mando) => teleDelMando(mando)?.id));
+    final relacionado =
+        relacionTeleUnica(remotos.map((mando) => teleDelMando(mando)?.id));
     return construirInventarioFisico(
       dispositivos: _registroDispositivos,
       entidades: _registroEntidades,
@@ -832,7 +976,8 @@ class HaHome extends ChangeNotifier {
         if (e.deshabilitada || e.oculta) e.entityId,
     };
     final lista = entities.values
-        .where((e) => controlables.contains(e.domain) && e.state != 'unavailable')
+        .where(
+            (e) => controlables.contains(e.domain) && e.state != 'unavailable')
         .where((e) => !omitidas.contains(e.id))
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
@@ -844,12 +989,14 @@ class HaHome extends ChangeNotifier {
   /// escenas/automatizaciones y solo agrupa los endpoints de TV en la interfaz.
   List<HaEntity> get devicesVisibles {
     final controlablesVisibles = devices;
-    final media = controlablesVisibles.where((e) => e.domain == 'media_player').toList();
+    final media =
+        controlablesVisibles.where((e) => e.domain == 'media_player').toList();
     final remotosActivos = entities.values
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
-    final anclaSinAreaId = relacionTeleUnica(remotosActivos.map((mando) => teleDelMando(mando)?.id));
+    final anclaSinAreaId = relacionTeleUnica(
+        remotosActivos.map((mando) => teleDelMando(mando)?.id));
     final gruposTele = agruparTelevisores(
       media.map((e) {
         final dispositivo = _dispositivoDe[e.id];
@@ -860,7 +1007,8 @@ class HaHome extends ChangeNotifier {
           areaId: areaOf(e.id),
           plataforma: _plataformaDe[e.id],
           claseDispositivo: e.attributes['device_class']?.toString(),
-          fabricante: dispositivo == null ? null : _fabricanteDispositivo[dispositivo],
+          fabricante:
+              dispositivo == null ? null : _fabricanteDispositivo[dispositivo],
           modelo: dispositivo == null ? null : _modeloDispositivo[dispositivo],
           estado: e.state,
         );
@@ -894,30 +1042,40 @@ class HaHome extends ChangeNotifier {
         'device_class': 'tv',
         'aure_tv_agrupada': true,
         'aure_objetivo_media': principal.id,
-        'aure_endpoints_media': grupo.endpoints.map((e) => e.entityId).toList(growable: false),
+        'aure_endpoints_media':
+            grupo.endpoints.map((e) => e.entityId).toList(growable: false),
       },
     );
   }
 
-  List<HaEntity> inArea(String? areaId) => devices.where((e) => areaOf(e.id) == areaId).toList();
+  List<HaEntity> inArea(String? areaId) =>
+      devices.where((e) => areaOf(e.id) == areaId).toList();
 
   List<HaEntity> inAreaVisible(String? areaId) =>
       devicesVisibles.where((e) => areaOf(e.id) == areaId).toList();
 
   /// Puntos de voz de una estancia (satélites de voz de Home Assistant).
   List<HaEntity> satelitesEn(String? areaId) => entities.values
-      .where((e) => e.domain == 'assist_satellite' && (areaId == null || areaOf(e.id) == areaId))
+      .where((e) =>
+          e.domain == 'assist_satellite' &&
+          (areaId == null || areaOf(e.id) == areaId))
       .toList();
 
   /// Palabras de activación de un punto de voz: (disponibles como (id, nombre), activas, máximo).
-  Future<(List<(String, String)>, List<String>, int)?> palabrasActivacion(String satelite) async {
-    final r = await _pedir({'type': 'assist_satellite/get_configuration', 'entity_id': satelite});
+  Future<(List<(String, String)>, List<String>, int)?> palabrasActivacion(
+      String satelite) async {
+    final r = await _pedir(
+        {'type': 'assist_satellite/get_configuration', 'entity_id': satelite});
     if (r is! Map) return null;
     final disponibles = <(String, String)>[
       for (final w in (r['available_wake_words'] as List? ?? const []))
-        if (w is Map && w['id'] != null) (w['id'].toString(), (w['wake_word'] ?? w['id']).toString()),
+        if (w is Map && w['id'] != null)
+          (w['id'].toString(), (w['wake_word'] ?? w['id']).toString()),
     ];
-    final activas = [for (final w in (r['active_wake_words'] as List? ?? const [])) w.toString()];
+    final activas = [
+      for (final w in (r['active_wake_words'] as List? ?? const []))
+        w.toString()
+    ];
     final maximo = (r['max_active_wake_words'] as num?)?.toInt() ?? 1;
     return (disponibles, activas, maximo);
   }
@@ -938,18 +1096,23 @@ class HaHome extends ChangeNotifier {
     const prioridad = ['listening', 'processing', 'responding'];
     var mejor = 'idle';
     for (final e in satelitesEn(areaId)) {
-      if (prioridad.indexOf(e.state) > prioridad.indexOf(mejor)) mejor = e.state;
+      if (prioridad.indexOf(e.state) > prioridad.indexOf(mejor))
+        mejor = e.state;
     }
     return mejor;
   }
 
-  List<HaEntity> get lights => devices.where((e) => e.domain == 'light').toList();
+  List<HaEntity> get lights =>
+      devices.where((e) => e.domain == 'light').toList();
 
-  List<HaEntity> get scenes => entities.values.where((e) => e.domain == 'scene').toList();
+  List<HaEntity> get scenes =>
+      entities.values.where((e) => e.domain == 'scene').toList();
 
   int get lightsOn => lights.where((e) => e.isOn).length;
 
-  int get playing => devices.where((e) => e.domain == 'media_player' && e.state == 'playing').length;
+  int get playing => devices
+      .where((e) => e.domain == 'media_player' && e.state == 'playing')
+      .length;
 
   double? get insideTemp {
     for (final e in devices) {
@@ -966,7 +1129,8 @@ class HaHome extends ChangeNotifier {
     return null;
   }
 
-  int get persianasAbiertas => devices.where((e) => e.domain == 'cover' && e.state == 'open').length;
+  int get persianasAbiertas =>
+      devices.where((e) => e.domain == 'cover' && e.state == 'open').length;
 
   /// Eventos de hoy de todos los calendarios de la casa.
   Future<List<Evento>> eventosHoy() async {
@@ -976,11 +1140,14 @@ class HaHome extends ChangeNotifier {
     final eventos = <Evento>[];
     for (final id in entities.keys.where((k) => k.startsWith('calendar.'))) {
       try {
-        final uri = Uri.parse('$baseUrl/api/calendars/$id').replace(queryParameters: {
+        final uri =
+            Uri.parse('$baseUrl/api/calendars/$id').replace(queryParameters: {
           'start': inicio.toUtc().toIso8601String(),
           'end': fin.toUtc().toIso8601String(),
         });
-        final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 8));
+        final res = await http
+            .get(uri, headers: _headers)
+            .timeout(const Duration(seconds: 8));
         if (res.statusCode != 200) continue;
         for (final ev in jsonDecode(res.body) as List) {
           final empieza = ev['start'] as Map;
@@ -1021,7 +1188,8 @@ class HaHome extends ChangeNotifier {
     );
     _acciones.add(accion);
     if (_acciones.length > 30) {
-      final terminado = _acciones.indexWhere((a) => a.resultado != ResultadoAccion.pendiente);
+      final terminado =
+          _acciones.indexWhere((a) => a.resultado != ResultadoAccion.pendiente);
       if (terminado >= 0) _acciones.removeAt(terminado);
     }
     return accion.id;
@@ -1030,7 +1198,8 @@ class HaHome extends ChangeNotifier {
   void _terminarAccion(int id, ResultadoAccion resultado, {int? codigo}) {
     final indice = _acciones.indexWhere((a) => a.id == id);
     if (indice < 0) return;
-    final terminada = _acciones[indice].copiar(resultado: resultado, codigoRespuesta: codigo);
+    final terminada =
+        _acciones[indice].copiar(resultado: resultado, codigoRespuesta: codigo);
     _acciones[indice] = terminada;
     if (resultado == ResultadoAccion.aceptada) {
       _acciones.removeWhere(
@@ -1044,7 +1213,8 @@ class HaHome extends ChangeNotifier {
     _avisar();
   }
 
-  Future<void> service(String domain, String service, Map<String, dynamic> data) async {
+  Future<void> service(
+      String domain, String service, Map<String, dynamic> data) async {
     if (_guest) {
       await _guestService(domain, service, data);
       return;
@@ -1060,7 +1230,8 @@ class HaHome extends ChangeNotifier {
             body: jsonEncode(data),
           )
           .timeout(const Duration(seconds: 8));
-      final aceptada = respuesta.statusCode >= 200 && respuesta.statusCode < 300;
+      final aceptada =
+          respuesta.statusCode >= 200 && respuesta.statusCode < 300;
       _terminarAccion(
         accion,
         aceptada ? ResultadoAccion.aceptada : ResultadoAccion.rechazada,
@@ -1072,9 +1243,12 @@ class HaHome extends ChangeNotifier {
     if (_ws == null) await _cargarEstados();
   }
 
-  Future<void> _guestService(String domain, String serviceName, Map<String, dynamic> data) async {
+  Future<void> _guestService(
+      String domain, String serviceName, Map<String, dynamic> data) async {
     final raw = data['entity_id'];
-    final ids = raw is List ? raw.map((e) => e.toString()).toList() : (raw is String ? [raw] : <String>[]);
+    final ids = raw is List
+        ? raw.map((e) => e.toString()).toList()
+        : (raw is String ? [raw] : <String>[]);
     if (ids.isEmpty) return;
     final extra = Map<String, dynamic>.from(data)..remove('entity_id');
     for (final entityId in ids) {
@@ -1086,7 +1260,11 @@ class HaHome extends ChangeNotifier {
             .post(
               Uri.parse('$baseUrl/v1/guest/actions'),
               headers: _headers,
-              body: jsonEncode({'entity_id': entityId, 'service': serviceName, 'data': extra}),
+              body: jsonEncode({
+                'entity_id': entityId,
+                'service': serviceName,
+                'data': extra
+              }),
             )
             .timeout(const Duration(seconds: 8));
         if (respuesta.statusCode == 401) {
@@ -1120,12 +1298,19 @@ class HaHome extends ChangeNotifier {
     final accion = _iniciarAccion(domain, service, objetivo);
     unawaited(
       _pedirAccion(
-        {'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data},
+        {
+          'type': 'call_service',
+          'domain': domain,
+          'service': service,
+          'service_data': data
+        },
         espera: const Duration(seconds: 8),
       ).then((resultado) {
         final estado = resultado == null
             ? ResultadoAccion.sinConfirmacion
-            : (resultado ? ResultadoAccion.aceptada : ResultadoAccion.rechazada);
+            : (resultado
+                ? ResultadoAccion.aceptada
+                : ResultadoAccion.rechazada);
         _terminarAccion(accion, estado);
       }),
     );
@@ -1137,15 +1322,22 @@ class HaHome extends ChangeNotifier {
     final nombreTele = '${tele.name} ${tele.id}'.toLowerCase();
     final pareceTele = tele.attributes['aure_tv_agrupada'] == true ||
         tele.attributes['device_class'] == 'tv' ||
-        RegExp(r'(^|[._ ])(tv|tele|televisor|televisión|television|bravia)([._ ]|$)').hasMatch(nombreTele);
+        RegExp(r'(^|[._ ])(tv|tele|televisor|televisión|television|bravia)([._ ]|$)')
+            .hasMatch(nombreTele);
     if (!pareceTele) return null;
-    final miembros = (tele.attributes['aure_endpoints_media'] as List?)?.map((e) => e.toString()).toSet() ?? {tele.id};
-    final dispositivos = miembros.map((id) => _dispositivoDe[id]).whereType<String>().toSet();
+    final miembros = (tele.attributes['aure_endpoints_media'] as List?)
+            ?.map((e) => e.toString())
+            .toSet() ??
+        {tele.id};
+    final dispositivos =
+        miembros.map((id) => _dispositivoDe[id]).whereType<String>().toSet();
     final remotos = entities.values
         .where((e) => e.domain == 'remote' && e.state != 'unavailable')
         .where((e) => soloAreas == null || soloAreas!.contains(areaOf(e.id)))
         .toList();
-    final mismoDispositivo = remotos.where((e) => dispositivos.contains(_dispositivoDe[e.id])).toList();
+    final mismoDispositivo = remotos
+        .where((e) => dispositivos.contains(_dispositivoDe[e.id]))
+        .toList();
     if (mismoDispositivo.length == 1) return mismoDispositivo.single;
     final area = areaOf(tele.id);
     if (area != null) {
@@ -1161,7 +1353,8 @@ class HaHome extends ChangeNotifier {
     for (final e in entities.values) {
       if (e.domain != 'remote' || e.state == 'unavailable') continue;
       if (soloAreas != null && !soloAreas!.contains(areaOf(e.id))) continue;
-      if (mejor == null || e.attributes.containsKey('current_activity')) mejor = e;
+      if (mejor == null || e.attributes.containsKey('current_activity'))
+        mejor = e;
     }
     return mejor;
   }
@@ -1174,13 +1367,16 @@ class HaHome extends ChangeNotifier {
         .toList();
     final dispositivo = _dispositivoDe[mando.id];
     if (dispositivo != null) {
-      final mismoDispositivo = candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
+      final mismoDispositivo =
+          candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
       if (mismoDispositivo.length == 1) return mismoDispositivo.single;
     }
     final base = mando.id.split('.').last;
-    final nombreExacto = candidatos.where((e) => e.id.split('.').last == base).toList();
+    final nombreExacto =
+        candidatos.where((e) => e.id.split('.').last == base).toList();
     if (nombreExacto.length == 1) return nombreExacto.single;
-    final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
+    final mismoNombre =
+        candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
     if (mismoNombre.length == 1) return mismoNombre.single;
     final area = areaOf(mando.id);
     if (area != null) {
@@ -1194,17 +1390,22 @@ class HaHome extends ChangeNotifier {
   HaEntity? castDelMando(HaEntity mando) {
     final candidatos = entities.values
         .where((e) => e.domain == 'media_player' && e.state != 'unavailable')
-        .where((e) => _plataformaDe[e.id] == 'cast' || e.name.toLowerCase().contains('(cast)'))
+        .where((e) =>
+            _plataformaDe[e.id] == 'cast' ||
+            e.name.toLowerCase().contains('(cast)'))
         .toList();
     final dispositivo = _dispositivoDe[mando.id];
     if (dispositivo != null) {
-      final mismoDispositivo = candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
+      final mismoDispositivo =
+          candidatos.where((e) => _dispositivoDe[e.id] == dispositivo).toList();
       if (mismoDispositivo.length == 1) return mismoDispositivo.single;
     }
     final base = mando.id.split('.').last;
-    final nombreExacto = candidatos.where((e) => e.id.split('.').last == base).toList();
+    final nombreExacto =
+        candidatos.where((e) => e.id.split('.').last == base).toList();
     if (nombreExacto.length == 1) return nombreExacto.single;
-    final mismoNombre = candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
+    final mismoNombre =
+        candidatos.where((e) => e.id.split('.').last.startsWith(base)).toList();
     if (mismoNombre.length == 1) return mismoNombre.single;
     final area = areaOf(mando.id);
     if (area != null) {
@@ -1215,8 +1416,10 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Pide algo a la casa y devuelve la respuesta de la acción (previsión del tiempo, agenda…).
-  Future<Map<String, dynamic>?> accionConRespuesta(String domain, String service,
-      {Map<String, dynamic> datos = const {}, Map<String, dynamic>? objetivo}) async {
+  Future<Map<String, dynamic>?> accionConRespuesta(
+      String domain, String service,
+      {Map<String, dynamic> datos = const {},
+      Map<String, dynamic>? objetivo}) async {
     final r = await _pedir({
       'type': 'call_service',
       'domain': domain,
@@ -1225,7 +1428,8 @@ class HaHome extends ChangeNotifier {
       if (objetivo != null) 'target': objetivo,
       'return_response': true,
     });
-    if (r is Map && r['response'] is Map) return Map<String, dynamic>.from(r['response'] as Map);
+    if (r is Map && r['response'] is Map)
+      return Map<String, dynamic>.from(r['response'] as Map);
     return null;
   }
 
@@ -1234,8 +1438,11 @@ class HaHome extends ChangeNotifier {
     final estabaEncendido = e.isOn;
     entities[e.id] = e.withState(estabaEncendido ? 'off' : 'on');
     _avisar();
-    final dominio = {'light', 'switch', 'fan'}.contains(e.domain) ? e.domain : 'homeassistant';
-    await service(dominio, estabaEncendido ? 'turn_off' : 'turn_on', {'entity_id': e.id});
+    final dominio = {'light', 'switch', 'fan'}.contains(e.domain)
+        ? e.domain
+        : 'homeassistant';
+    await service(
+        dominio, estabaEncendido ? 'turn_off' : 'turn_on', {'entity_id': e.id});
   }
 
   static const _modosColor = {'color_temp', 'hs', 'rgb', 'rgbw', 'rgbww', 'xy'};
@@ -1251,7 +1458,8 @@ class HaHome extends ChangeNotifier {
     if (kelvin == null) {
       final ids = idsOf('light');
       if (ids.isEmpty) return;
-      await service('light', 'turn_on', {'entity_id': ids, 'brightness_pct': brillo});
+      await service(
+          'light', 'turn_on', {'entity_id': ids, 'brightness_pct': brillo});
       return;
     }
     final conTono = idsOf('light', _admiteTono);
@@ -1264,7 +1472,8 @@ class HaHome extends ChangeNotifier {
       });
     }
     if (sinTono.isNotEmpty) {
-      await service('light', 'turn_on', {'entity_id': sinTono, 'brightness_pct': brillo});
+      await service(
+          'light', 'turn_on', {'entity_id': sinTono, 'brightness_pct': brillo});
     }
   }
 
@@ -1272,21 +1481,29 @@ class HaHome extends ChangeNotifier {
   Future<void> climaA(double temperatura) async {
     final ids = idsOf('climate', (e) => e.attributes['temperature'] is num);
     if (ids.isEmpty) return;
-    await service('climate', 'set_temperature', {'entity_id': ids, 'temperature': temperatura});
+    await service('climate', 'set_temperature',
+        {'entity_id': ids, 'temperature': temperatura});
   }
 
   /// Guarda una escena en Home Assistant. Devuelve un error o null si ha ido bien.
-  Future<String?> guardarEscena(String nombre, String icono, Map<String, Map<String, dynamic>> entidades) async {
+  Future<String?> guardarEscena(String nombre, String icono,
+      Map<String, Map<String, dynamic>> entidades) async {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     try {
       final res = await http
           .post(
             Uri.parse('$baseUrl/api/config/scene/config/$id'),
             headers: _headers,
-            body: jsonEncode({'id': id, 'name': nombre, 'icon': icono, 'entities': entidades}),
+            body: jsonEncode({
+              'id': id,
+              'name': nombre,
+              'icon': icono,
+              'entities': entidades
+            }),
           )
           .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 401 || res.statusCode == 403) return t('editor.sinPermiso');
+      if (res.statusCode == 401 || res.statusCode == 403)
+        return t('editor.sinPermiso');
       if (res.statusCode != 200) return t('editor.error');
       return null;
     } catch (_) {
@@ -1300,7 +1517,8 @@ class HaHome extends ChangeNotifier {
     if (id == null) return false;
     try {
       final res = await http
-          .delete(Uri.parse('$baseUrl/api/config/scene/config/$id'), headers: _headers)
+          .delete(Uri.parse('$baseUrl/api/config/scene/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 10));
       return res.statusCode == 200;
     } catch (_) {
@@ -1354,7 +1572,8 @@ class HaHome extends ChangeNotifier {
   Future<Map<String, dynamic>?> leerScript(String id) async {
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/config/script/config/$id'), headers: _headers)
+          .get(Uri.parse('$baseUrl/api/config/script/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as Map<String, dynamic>;
@@ -1366,7 +1585,8 @@ class HaHome extends ChangeNotifier {
   Future<bool> existeScript(String id) async {
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/config/script/config/$id'), headers: _headers)
+          .get(Uri.parse('$baseUrl/api/config/script/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 8));
       return res.statusCode == 200;
     } catch (_) {
@@ -1377,7 +1597,8 @@ class HaHome extends ChangeNotifier {
   Future<bool> guardarScript(String id, Map<String, dynamic> config) async {
     try {
       final res = await http
-          .post(Uri.parse('$baseUrl/api/config/script/config/$id'), headers: _headers, body: jsonEncode(config))
+          .post(Uri.parse('$baseUrl/api/config/script/config/$id'),
+              headers: _headers, body: jsonEncode(config))
           .timeout(const Duration(seconds: 10));
       return res.statusCode == 200;
     } catch (_) {
@@ -1391,7 +1612,8 @@ class HaHome extends ChangeNotifier {
   Future<Map<String, dynamic>?> leerAutomatizacion(String id) async {
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/config/automation/config/$id'), headers: _headers)
+          .get(Uri.parse('$baseUrl/api/config/automation/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as Map<String, dynamic>;
@@ -1403,7 +1625,8 @@ class HaHome extends ChangeNotifier {
   Future<bool> existeAutomatizacion(String id) async {
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/config/automation/config/$id'), headers: _headers)
+          .get(Uri.parse('$baseUrl/api/config/automation/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 8));
       return res.statusCode == 200;
     } catch (_) {
@@ -1412,7 +1635,8 @@ class HaHome extends ChangeNotifier {
   }
 
   /// Guarda una automatización. Devuelve un error o null si ha ido bien.
-  Future<String?> guardarAutomatizacion(String id, Map<String, dynamic> config) async {
+  Future<String?> guardarAutomatizacion(
+      String id, Map<String, dynamic> config) async {
     try {
       final res = await http
           .post(
@@ -1421,7 +1645,8 @@ class HaHome extends ChangeNotifier {
             body: jsonEncode({'id': id, ...config}),
           )
           .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 401 || res.statusCode == 403) return t('editor.sinPermiso');
+      if (res.statusCode == 401 || res.statusCode == 403)
+        return t('editor.sinPermiso');
       if (res.statusCode != 200) return t('auto.error');
       return null;
     } catch (_) {
@@ -1432,7 +1657,8 @@ class HaHome extends ChangeNotifier {
   Future<bool> borrarAutomatizacion(String id) async {
     try {
       final res = await http
-          .delete(Uri.parse('$baseUrl/api/config/automation/config/$id'), headers: _headers)
+          .delete(Uri.parse('$baseUrl/api/config/automation/config/$id'),
+              headers: _headers)
           .timeout(const Duration(seconds: 10));
       return res.statusCode == 200;
     } catch (_) {
@@ -1440,17 +1666,20 @@ class HaHome extends ChangeNotifier {
     }
   }
 
-  List<String> get personasEntidades => entities.keys.where((k) => k.startsWith('person.')).toList();
+  List<String> get personasEntidades =>
+      entities.keys.where((k) => k.startsWith('person.')).toList();
 
   /// Llegada automática: al llegar alguien y ser de noche, la casa enciende la bienvenida.
-  Future<String?> activarLlegada({required double brillo, required double temperatura}) async {
+  Future<String?> activarLlegada(
+      {required double brillo, required double temperatura}) async {
     final quienes = personasEntidades;
     if (quienes.isEmpty) return t('auto.sinPersonas');
     final luces = idsOf('light');
     final climas = idsOf('climate', (e) => e.attributes['temperature'] is num);
     return guardarAutomatizacion('aure_llegada', {
       'alias': 'Auré · Bienvenida al llegar',
-      'description': 'Enciende la casa cuando llega alguien y ya es de noche. Creada por la app Auré.',
+      'description':
+          'Enciende la casa cuando llega alguien y ya es de noche. Creada por la app Auré.',
       'triggers': [
         {'trigger': 'state', 'entity_id': quienes, 'to': 'home'},
       ],
@@ -1458,7 +1687,11 @@ class HaHome extends ChangeNotifier {
         {
           'condition': 'or',
           'conditions': [
-            {'condition': 'sun', 'after': 'sunset', 'after_offset': '-00:30:00'},
+            {
+              'condition': 'sun',
+              'after': 'sunset',
+              'after_offset': '-00:30:00'
+            },
             {'condition': 'sun', 'before': 'sunrise'},
           ],
         },
@@ -1501,13 +1734,20 @@ class HaHome extends ChangeNotifier {
                 {'condition': 'trigger', 'id': 'apagar'},
               ],
               'sequence': [
-                {'action': 'light.turn_off', 'target': {'entity_id': luces}},
+                {
+                  'action': 'light.turn_off',
+                  'target': {'entity_id': luces}
+                },
               ],
             },
             {
               'conditions': [
                 {'condition': 'trigger', 'id': 'simular'},
-                {'condition': 'sun', 'after': 'sunset', 'after_offset': '-00:20:00'},
+                {
+                  'condition': 'sun',
+                  'after': 'sunset',
+                  'after_offset': '-00:20:00'
+                },
                 {'condition': 'time', 'before': '23:30:00'},
               ],
               'sequence': [
@@ -1516,7 +1756,9 @@ class HaHome extends ChangeNotifier {
                 },
                 {
                   'action': 'light.toggle',
-                  'target': {'entity_id': '{{ ${jsonEncode(luces)} | random }}'},
+                  'target': {
+                    'entity_id': '{{ ${jsonEncode(luces)} | random }}'
+                  },
                 },
               ],
             },
@@ -1532,15 +1774,18 @@ class HaHome extends ChangeNotifier {
     const aberturas = {'door', 'window', 'opening', 'garage_door'};
     final abiertos = <String>[];
     for (final e in entities.values) {
-      if (e.domain == 'binary_sensor' && aberturas.contains(e.attributes['device_class']) && e.state == 'on') {
+      if (e.domain == 'binary_sensor' &&
+          aberturas.contains(e.attributes['device_class']) &&
+          e.state == 'on') {
         abiertos.add(e.name);
       }
       if (e.domain == 'lock' && e.state == 'unlocked') abiertos.add(e.name);
-      if (e.domain == 'cover' && e.attributes['device_class'] == 'garage' && e.state == 'open') abiertos.add(e.name);
+      if (e.domain == 'cover' &&
+          e.attributes['device_class'] == 'garage' &&
+          e.state == 'open') abiertos.add(e.name);
     }
     return abiertos;
   }
-
 
   // ---------- Personas, cámaras, música, pilas ----------
 
@@ -1560,7 +1805,8 @@ class HaHome extends ChangeNotifier {
     return lista;
   }
 
-  List<HaEntity> get altavoces => devices.where((e) => e.domain == 'media_player').toList();
+  List<HaEntity> get altavoces =>
+      devices.where((e) => e.domain == 'media_player').toList();
 
   /// Sensores con pila: (entidad, porcentaje o null si solo avisa de "baja").
   List<(HaEntity, double?)> get pilas {
@@ -1580,18 +1826,30 @@ class HaHome extends ChangeNotifier {
 
   /// Aparatos que no responden (para el modo instalador).
   List<HaEntity> get noResponden {
-    const importan = {...controlables, 'sensor', 'binary_sensor', 'camera', 'assist_satellite', 'lock', 'alarm_control_panel'};
-    return entities.values.where((e) => e.state == 'unavailable' && importan.contains(e.domain)).toList()
+    const importan = {
+      ...controlables,
+      'sensor',
+      'binary_sensor',
+      'camera',
+      'assist_satellite',
+      'lock',
+      'alarm_control_panel'
+    };
+    return entities.values
+        .where((e) => e.state == 'unavailable' && importan.contains(e.domain))
+        .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
   }
 
   /// Foto actual de una cámara.
   Future<Uint8List?> fotoCamara(String id) async {
     try {
-      final res = await http
-          .get(Uri.parse('$baseUrl/api/camera_proxy/$id'), headers: {'Authorization': 'Bearer $token'})
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) return res.bodyBytes;
+      final res = await http.get(Uri.parse('$baseUrl/api/camera_proxy/$id'),
+          headers: {
+            'Authorization': 'Bearer $token'
+          }).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty)
+        return res.bodyBytes;
     } catch (_) {}
     return null;
   }
@@ -1604,7 +1862,9 @@ class HaHome extends ChangeNotifier {
     for (final c in todas) {
       if (area != null && areaOf(c.id) == area) return c;
     }
-    final entrada = RegExp(r'puerta|door|entrada|front|timbre|bell|porch|calle|street', caseSensitive: false);
+    final entrada = RegExp(
+        r'puerta|door|entrada|front|timbre|bell|porch|calle|street',
+        caseSensitive: false);
     for (final c in todas) {
       if (entrada.hasMatch(c.id) || entrada.hasMatch(c.name)) return c;
     }
@@ -1615,10 +1875,16 @@ class HaHome extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> historial(DateTime desde) async {
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/logbook/${desde.toUtc().toIso8601String()}'), headers: _headers)
+          .get(
+              Uri.parse(
+                  '$baseUrl/api/logbook/${desde.toUtc().toIso8601String()}'),
+              headers: _headers)
           .timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return [];
-      return [for (final e in jsonDecode(res.body) as List) Map<String, dynamic>.from(e as Map)];
+      return [
+        for (final e in jsonDecode(res.body) as List)
+          Map<String, dynamic>.from(e as Map)
+      ];
     } catch (_) {
       return [];
     }
@@ -1628,7 +1894,10 @@ class HaHome extends ChangeNotifier {
 
   /// Hace que las luces de una estancia parpadeen para saber cuáles son.
   Future<void> parpadear(String? areaId) async {
-    final luces = [for (final e in inArea(areaId)) if (e.domain == 'light') e.id];
+    final luces = [
+      for (final e in inArea(areaId))
+        if (e.domain == 'light') e.id
+    ];
     if (luces.isEmpty) return;
     await service('light', 'turn_on', {'entity_id': luces, 'flash': 'short'});
   }
@@ -1637,7 +1906,8 @@ class HaHome extends ChangeNotifier {
   Future<void> probarVoz(String? areaId, String mensaje) async {
     final micros = [for (final e in satelitesEn(areaId)) e.id];
     if (micros.isEmpty) return;
-    await service('assist_satellite', 'announce', {'entity_id': micros, 'message': mensaje});
+    await service('assist_satellite', 'announce',
+        {'entity_id': micros, 'message': mensaje});
   }
 
   /// Saludo en voz alta al llegar cada persona (por los altavoces de los puntos de voz).
@@ -1648,9 +1918,15 @@ class HaHome extends ChangeNotifier {
     if (micros.isEmpty) return t('auto.sinMicros');
     return guardarAutomatizacion('aure_saludo', {
       'alias': 'Auré · Saludar al llegar',
-      'description': 'Auré saluda por su nombre a cada persona que llega a casa. Creada por la app Auré.',
+      'description':
+          'Auré saluda por su nombre a cada persona que llega a casa. Creada por la app Auré.',
       'triggers': [
-        {'trigger': 'state', 'entity_id': quienes, 'from': 'not_home', 'to': 'home'},
+        {
+          'trigger': 'state',
+          'entity_id': quienes,
+          'from': 'not_home',
+          'to': 'home'
+        },
       ],
       'actions': [
         {'delay': '00:00:40'},
@@ -1690,7 +1966,11 @@ class HaHome extends ChangeNotifier {
         // La orden se le da al asistente de la casa, igual que si se la dijeras en ese momento.
         {
           'action': 'conversation.process',
-          'data': {'text': orden, 'language': I18n.i.codigo, if (agente != null) 'agent_id': agente},
+          'data': {
+            'text': orden,
+            'language': I18n.i.codigo,
+            if (agente != null) 'agent_id': agente
+          },
         },
       ],
       'mode': 'single',
@@ -1713,26 +1993,49 @@ class HaHome extends ChangeNotifier {
   /// Última orden que resolvió la IA y que se puede guardar como atajo instantáneo.
   Aprendible? ultimoAprendible;
 
-  static const _dominiosAprendibles = {'light', 'switch', 'fan', 'cover', 'climate', 'media_player', 'input_boolean'};
+  static const _dominiosAprendibles = {
+    'light',
+    'switch',
+    'fan',
+    'cover',
+    'climate',
+    'media_player',
+    'input_boolean'
+  };
 
   Map<String, String> _fotoControlables() => {
         for (final e in entities.values)
-          if (_dominiosAprendibles.contains(e.domain)) e.id: jsonEncode([e.state, e.attributes['brightness'], e.attributes['rgb_color'], e.attributes['color_temp_kelvin'], e.attributes['current_position'], e.attributes['temperature']]),
+          if (_dominiosAprendibles.contains(e.domain))
+            e.id: jsonEncode([
+              e.state,
+              e.attributes['brightness'],
+              e.attributes['rgb_color'],
+              e.attributes['color_temp_kelvin'],
+              e.attributes['current_position'],
+              e.attributes['temperature']
+            ]),
       };
 
-  Future<void> _detectarAprendible(String frase, Map<String, String> antes, String respuesta) async {
+  Future<void> _detectarAprendible(
+      String frase, Map<String, String> antes, String respuesta) async {
     await Future<void>.delayed(const Duration(milliseconds: 1600));
     final despues = _fotoControlables();
     final cambiadas = [
       for (final id in despues.keys)
-        if (antes[id] != null && antes[id] != despues[id] && entities[id] != null) entities[id]!,
+        if (antes[id] != null &&
+            antes[id] != despues[id] &&
+            entities[id] != null)
+          entities[id]!,
     ];
     if (cambiadas.isEmpty || cambiadas.length > 12) return;
     // Poner música, vídeos o apps no se puede repetir copiando cómo quedó la casa
     // (solo se vería "tele encendida"): eso no se ofrece como atajo.
     final f = '$frase $respuesta'.toLowerCase();
-    if (RegExp(r'canci[óo]n|m[úu]sica|v[íi]deo|youtube|spotify|netflix|reproduc|playlist|disco|serie|pel[íi]cula|episodio|cap[íi]tulo').hasMatch(f)) return;
-    if (cambiadas.every((e) => e.domain == 'media_player' || e.domain == 'remote')) return;
+    if (RegExp(
+            r'canci[óo]n|m[úu]sica|v[íi]deo|youtube|spotify|netflix|reproduc|playlist|disco|serie|pel[íi]cula|episodio|cap[íi]tulo')
+        .hasMatch(f)) return;
+    if (cambiadas.every(
+        (e) => e.domain == 'media_player' || e.domain == 'remote')) return;
     ultimoAprendible = Aprendible(frase, cambiadas, respuesta);
     notifyListeners();
   }
@@ -1748,7 +2051,10 @@ class HaHome extends ChangeNotifier {
       switch (e.domain) {
         case 'light':
           if (!e.isOn) {
-            acciones.add({'action': 'light.turn_off', 'target': {'entity_id': e.id}});
+            acciones.add({
+              'action': 'light.turn_off',
+              'target': {'entity_id': e.id}
+            });
           } else {
             final modo = at['color_mode']?.toString();
             acciones.add({
@@ -1756,33 +2062,63 @@ class HaHome extends ChangeNotifier {
               'target': {'entity_id': e.id},
               'data': {
                 if (at['brightness'] is num) 'brightness': at['brightness'],
-                if (modo == 'color_temp' && at['color_temp_kelvin'] is num) 'color_temp_kelvin': at['color_temp_kelvin'],
-                if (modo != 'color_temp' && modo != 'brightness' && modo != 'onoff' && at['rgb_color'] is List) 'rgb_color': at['rgb_color'],
+                if (modo == 'color_temp' && at['color_temp_kelvin'] is num)
+                  'color_temp_kelvin': at['color_temp_kelvin'],
+                if (modo != 'color_temp' &&
+                    modo != 'brightness' &&
+                    modo != 'onoff' &&
+                    at['rgb_color'] is List)
+                  'rgb_color': at['rgb_color'],
               },
             });
           }
         case 'cover':
           if (at['current_position'] is num) {
-            acciones.add({'action': 'cover.set_cover_position', 'target': {'entity_id': e.id}, 'data': {'position': at['current_position']}});
+            acciones.add({
+              'action': 'cover.set_cover_position',
+              'target': {'entity_id': e.id},
+              'data': {'position': at['current_position']}
+            });
           } else {
-            acciones.add({'action': e.state == 'closed' ? 'cover.close_cover' : 'cover.open_cover', 'target': {'entity_id': e.id}});
+            acciones.add({
+              'action': e.state == 'closed'
+                  ? 'cover.close_cover'
+                  : 'cover.open_cover',
+              'target': {'entity_id': e.id}
+            });
           }
         case 'climate':
-          acciones.add({'action': 'climate.set_hvac_mode', 'target': {'entity_id': e.id}, 'data': {'hvac_mode': e.state}});
+          acciones.add({
+            'action': 'climate.set_hvac_mode',
+            'target': {'entity_id': e.id},
+            'data': {'hvac_mode': e.state}
+          });
           if (at['temperature'] is num) {
-            acciones.add({'action': 'climate.set_temperature', 'target': {'entity_id': e.id}, 'data': {'temperature': at['temperature']}});
+            acciones.add({
+              'action': 'climate.set_temperature',
+              'target': {'entity_id': e.id},
+              'data': {'temperature': at['temperature']}
+            });
           }
         default:
-          final encendido = e.state == 'on' || e.state == 'playing' || e.state == 'idle' || e.state == 'paused';
-          acciones.add({'action': '${e.domain}.turn_${encendido ? 'on' : 'off'}', 'target': {'entity_id': e.id}});
+          final encendido = e.state == 'on' ||
+              e.state == 'playing' ||
+              e.state == 'idle' ||
+              e.state == 'paused';
+          acciones.add({
+            'action': '${e.domain}.turn_${encendido ? 'on' : 'off'}',
+            'target': {'entity_id': e.id}
+          });
       }
     }
     for (final ac in acciones) {
       ac['continue_on_error'] = true;
     }
-    final frase = a.frase.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
+    final frase =
+        a.frase.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
     final normal = normalizarOrden(a.frase);
-    return guardarAutomatizacion('aure_atajo_${DateTime.now().millisecondsSinceEpoch}', {
+    return guardarAutomatizacion(
+        'aure_atajo_${DateTime.now().millisecondsSinceEpoch}', {
       'alias': 'Auré · Atajo · ${a.frase}',
       'description': 'Aprendido de una orden que resolvió la IA.',
       'mode': 'parallel',
@@ -1795,7 +2131,10 @@ class HaHome extends ChangeNotifier {
       'conditions': [],
       'actions': [
         ...acciones,
-        {'set_conversation_response': a.respuesta.trim().isEmpty ? t('talk.hecho') : a.respuesta.trim()},
+        {
+          'set_conversation_response':
+              a.respuesta.trim().isEmpty ? t('talk.hecho') : a.respuesta.trim()
+        },
       ],
     });
   }
@@ -1815,9 +2154,15 @@ class HaHome extends ChangeNotifier {
 
   /// "Cuando diga [frases], haz [órdenes]". Cada orden se le pasa primero al asistente de serie
   /// (instantáneo) y, si no la entiende, a la IA. Responde [respuesta] o "Hecho.".
-  Future<String?> crearAtajo({required List<String> frases, required List<String> ordenes, String respuesta = ''}) {
+  Future<String?> crearAtajo(
+      {required List<String> frases,
+      required List<String> ordenes,
+      String respuesta = ''}) {
     final id = 'aure_atajo_${DateTime.now().millisecondsSinceEpoch}';
-    final limpias = frases.map((f) => f.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim()).where((f) => f.isNotEmpty).toList();
+    final limpias = frases
+        .map((f) => f.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim())
+        .where((f) => f.isNotEmpty)
+        .toList();
     return guardarAutomatizacion(id, {
       'alias': 'Auré · Atajo · ${frases.first}',
       'description': 'Atajo de voz creado desde la app de Auré.',
@@ -1825,7 +2170,9 @@ class HaHome extends ChangeNotifier {
       'triggers': [
         {
           'trigger': 'conversation',
-          'command': [for (final f in limpias) ...[f, '[oye] [auré|aure] $f [por favor]']],
+          'command': [
+            for (final f in limpias) ...[f, '[oye] [auré|aure] $f [por favor]']
+          ],
         },
       ],
       'conditions': [],
@@ -1833,7 +2180,11 @@ class HaHome extends ChangeNotifier {
         for (final orden in ordenes) ...[
           {
             'action': 'conversation.process',
-            'data': {'text': orden, 'language': I18n.i.codigo, 'agent_id': 'conversation.home_assistant'},
+            'data': {
+              'text': orden,
+              'language': I18n.i.codigo,
+              'agent_id': 'conversation.home_assistant'
+            },
             'response_variable': 'r',
             'continue_on_error': true,
           },
@@ -1841,19 +2192,27 @@ class HaHome extends ChangeNotifier {
             'if': [
               {
                 'condition': 'template',
-                'value_template': "{{ r is not defined or r.response is not defined or r.response.response_type == 'error' }}",
+                'value_template':
+                    "{{ r is not defined or r.response is not defined or r.response.response_type == 'error' }}",
               },
             ],
             'then': [
               {
                 'action': 'conversation.process',
-                'data': {'text': orden, 'language': I18n.i.codigo, if (agente != null) 'agent_id': agente},
+                'data': {
+                  'text': orden,
+                  'language': I18n.i.codigo,
+                  if (agente != null) 'agent_id': agente
+                },
                 'continue_on_error': true,
               },
             ],
           },
         ],
-        {'set_conversation_response': respuesta.isEmpty ? t('talk.hecho') : respuesta},
+        {
+          'set_conversation_response':
+              respuesta.isEmpty ? t('talk.hecho') : respuesta
+        },
       ],
     });
   }
@@ -1862,7 +2221,9 @@ class HaHome extends ChangeNotifier {
 
   String _requestIdInvitado() {
     final random = math.Random.secure();
-    return List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    return List.generate(
+            32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
+        .join();
   }
 
   Future<Map<String, dynamic>?> _eventoInvitado(
@@ -1875,14 +2236,17 @@ class HaHome extends ChangeNotifier {
     final requestId = _requestIdInvitado();
     final completer = Completer<Map<String, dynamic>?>();
     void oyente(String tipo, Map<String, dynamic> evento) {
-      if (tipo == respuesta && evento['request_id']?.toString() == requestId && !completer.isCompleted) {
+      if (tipo == respuesta &&
+          evento['request_id']?.toString() == requestId &&
+          !completer.isCompleted) {
         completer.complete(evento);
       }
     }
 
     escucharEventos(oyente);
     try {
-      final enviado = await lanzarEventoConfirmado(pedido, {'request_id': requestId, ...datos});
+      final enviado = await lanzarEventoConfirmado(
+          pedido, {'request_id': requestId, ...datos});
       if (!enviado) return null;
       return await completer.future.timeout(espera, onTimeout: () => null);
     } finally {
@@ -1895,7 +2259,8 @@ class HaHome extends ChangeNotifier {
     required List<String> scopes,
     required int ttlSeconds,
   }) {
-    if (areas.isEmpty || scopes.isEmpty || ttlSeconds <= 0) return Future.value(null);
+    if (areas.isEmpty || scopes.isEmpty || ttlSeconds <= 0)
+      return Future.value(null);
     return _eventoInvitado('aure_guest_create', 'aure_guest_created', {
       'areas': areas,
       'scopes': scopes,
@@ -1904,15 +2269,20 @@ class HaHome extends ChangeNotifier {
   }
 
   Future<List<Map<String, dynamic>>> listarInvitaciones() async {
-    final evento = await _eventoInvitado('aure_guest_list', 'aure_guest_listed', const {});
+    final evento =
+        await _eventoInvitado('aure_guest_list', 'aure_guest_listed', const {});
     final raw = evento?['invitations'] ?? evento?['guests'] ?? evento?['items'];
     if (raw is! List) return const [];
-    return [for (final item in raw) if (item is Map) Map<String, dynamic>.from(item)];
+    return [
+      for (final item in raw)
+        if (item is Map) Map<String, dynamic>.from(item)
+    ];
   }
 
   Future<bool> revocarInvitacion(String id) async {
     if (id.isEmpty) return false;
-    final evento = await _eventoInvitado('aure_guest_revoke', 'aure_guest_revoked', {'invitation_id': id});
+    final evento = await _eventoInvitado(
+        'aure_guest_revoke', 'aure_guest_revoked', {'invitation_id': id});
     return evento != null && evento['ok'] != false;
   }
 
@@ -1945,7 +2315,10 @@ class HaHome extends ChangeNotifier {
     for (final p in (r['pipelines'] as List? ?? const [])) {
       if (p is Map && p['id'] == preferido) {
         final motor = p['conversation_engine']?.toString();
-        agente = (motor == null || motor.isEmpty || motor == 'homeassistant' || motor == 'conversation.home_assistant')
+        agente = (motor == null ||
+                motor.isEmpty ||
+                motor == 'homeassistant' ||
+                motor == 'conversation.home_assistant')
             ? null
             : motor;
         // "Preferir gestionar comandos localmente": lo sencillo lo resuelve Home Assistant al instante.
@@ -1972,7 +2345,10 @@ class HaHome extends ChangeNotifier {
 
   /// Envía una frase al agente indicado. Va por la conexión abierta (WebSocket), que es
   /// mucho más rápida que abrir una petición nueva cada vez; si no hay conexión, usa HTTP.
-  Future<Map<String, dynamic>?> _procesar(String texto, {String? agenteId, String? conversacion, required Duration espera}) async {
+  Future<Map<String, dynamic>?> _procesar(String texto,
+      {String? agenteId,
+      String? conversacion,
+      required Duration espera}) async {
     final cuerpo = <String, dynamic>{
       'text': texto,
       'language': I18n.i.codigo,
@@ -1980,12 +2356,14 @@ class HaHome extends ChangeNotifier {
       if (conversacion != null) 'conversation_id': conversacion,
     };
     if (_ws != null) {
-      final r = await _pedir({'type': 'conversation/process', ...cuerpo}, espera: espera);
+      final r = await _pedir({'type': 'conversation/process', ...cuerpo},
+          espera: espera);
       return r is Map ? Map<String, dynamic>.from(r) : null;
     }
     try {
       final res = await http
-          .post(Uri.parse('$baseUrl/api/conversation/process'), headers: _headers, body: jsonEncode(cuerpo))
+          .post(Uri.parse('$baseUrl/api/conversation/process'),
+              headers: _headers, body: jsonEncode(cuerpo))
           .timeout(espera);
       return jsonDecode(res.body) as Map<String, dynamic>;
     } catch (_) {
@@ -2006,15 +2384,19 @@ class HaHome extends ChangeNotifier {
   Future<String?> _intentoLocal(String texto) async {
     // Algunas órdenes (encender la tele y abrir una app) tardan unos segundos: hay que esperarlas,
     // si no, se reenvían a la IA y acaba diciendo que no puede conectar aunque ya esté hecho.
-    final data = await _procesar(texto, agenteId: 'conversation.home_assistant', espera: const Duration(seconds: 20));
+    final data = await _procesar(texto,
+        agenteId: 'conversation.home_assistant',
+        espera: const Duration(seconds: 20));
     final respuesta = data?['response'];
     if (respuesta is! Map || respuesta['response_type'] == 'error') return null;
-    final voz = (respuesta['speech']?['plain']?['speech'] as String?)?.trim() ?? '';
+    final voz =
+        (respuesta['speech']?['plain']?['speech'] as String?)?.trim() ?? '';
     final exitos = respuesta['data']?['success'];
     if (exitos is List) {
       final ids = [
         for (final x in exitos)
-          if (x is Map && x['type'] == 'entity' && x['id'] is String) x['id'] as String,
+          if (x is Map && x['type'] == 'entity' && x['id'] is String)
+            x['id'] as String,
       ];
       if (ids.isNotEmpty) {
         _ultimasEntidades = ids;
@@ -2023,7 +2405,9 @@ class HaHome extends ChangeNotifier {
     }
     _ultimaOrden = texto;
     _ultimaVez = DateTime.now();
-    final accion = respuesta['response_type'] == 'action_done' && voz.length <= 40 && !voz.endsWith('?');
+    final accion = respuesta['response_type'] == 'action_done' &&
+        voz.length <= 40 &&
+        !voz.endsWith('?');
     if (accion) {
       ultimaFueAccion = true;
       unawaited(Costumbres.anotar(texto));
@@ -2066,16 +2450,27 @@ class HaHome extends ChangeNotifier {
 
   /// "Súbela", "apágala", "más", "otra vez", "y la del salón también": se refiere a lo último.
   Future<String?> _resolverContexto(String texto) async {
-    final f = texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,;]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()
-        .replaceAll(RegExp(r'^(aur[eé] |oye )'), '').replaceAll(RegExp(r' por favor$'), '');
+    final f = texto
+        .toLowerCase()
+        .replaceAll(RegExp(r'[¿?¡!.,;]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'^(aur[eé] |oye )'), '')
+        .replaceAll(RegExp(r' por favor$'), '');
     final vez = _ultimaVez;
-    if (vez == null || DateTime.now().difference(vez) > const Duration(minutes: 5)) return null;
+    if (vez == null ||
+        DateTime.now().difference(vez) > const Duration(minutes: 5))
+      return null;
     final orden = _ultimaOrden;
-    if (orden != null && RegExp(r'^(otra vez|repite|rep[íi]telo|hazlo otra vez|lo mismo|de nuevo)$').hasMatch(f)) {
+    if (orden != null &&
+        RegExp(r'^(otra vez|repite|rep[íi]telo|hazlo otra vez|lo mismo|de nuevo)$')
+            .hasMatch(f)) {
       return _intentoLocal(orden);
     }
     // "y la del salón también" → la misma orden en otro sitio.
-    final otro = RegExp(r'^y (?:en )?(?:la|el|las|los)? ?((?:de|del|en) .+?)(?: tambi[ée]n)?$').firstMatch(f);
+    final otro = RegExp(
+            r'^y (?:en )?(?:la|el|las|los)? ?((?:de|del|en) .+?)(?: tambi[ée]n)?$')
+        .firstMatch(f);
     if (orden != null && otro != null) {
       final palabras = normalizarOrden(orden).split(' ');
       if (palabras.length >= 3) {
@@ -2086,20 +2481,28 @@ class HaHome extends ChangeNotifier {
     final ids = _ultimasEntidades.where(entities.containsKey).toList();
     if (ids.isEmpty) return null;
     String? accion;
-    if (RegExp(r'^(enci[ée]ndel[ao]s?|ponl[ao]s?|enci[ée]ndel[ao]s? otra vez|vuelve a encenderl[ao]s?)$').hasMatch(f)) {
+    if (RegExp(
+            r'^(enci[ée]ndel[ao]s?|ponl[ao]s?|enci[ée]ndel[ao]s? otra vez|vuelve a encenderl[ao]s?)$')
+        .hasMatch(f)) {
       accion = 'on';
-    } else if (RegExp(r'^(ap[áa]gal[ao]s?|qu[íi]tal[ao]s?|ap[áa]gal[ao]s? ya)$').hasMatch(f)) {
+    } else if (RegExp(r'^(ap[áa]gal[ao]s?|qu[íi]tal[ao]s?|ap[áa]gal[ao]s? ya)$')
+        .hasMatch(f)) {
       accion = 'off';
-    } else if (RegExp(r'^(s[úu]bel[ao]s?|s[úu]bel[ao]s? (un poco|m[áa]s)|m[áa]s|m[áa]s (alta|alto|fuerte|luz|brillo|arriba)|un poco m[áa]s|sube un poco|sube m[áa]s)$').hasMatch(f)) {
+    } else if (RegExp(
+            r'^(s[úu]bel[ao]s?|s[úu]bel[ao]s? (un poco|m[áa]s)|m[áa]s|m[áa]s (alta|alto|fuerte|luz|brillo|arriba)|un poco m[áa]s|sube un poco|sube m[áa]s)$')
+        .hasMatch(f)) {
       accion = 'mas';
-    } else if (RegExp(r'^(b[áa]jal[ao]s?|b[áa]jal[ao]s? (un poco|m[áa]s)|menos|menos (luz|brillo|volumen)|m[áa]s (baja|bajo|flojo|floja|suave)|un poco menos|baja un poco|baja m[áa]s)$').hasMatch(f)) {
+    } else if (RegExp(
+            r'^(b[áa]jal[ao]s?|b[áa]jal[ao]s? (un poco|m[áa]s)|menos|menos (luz|brillo|volumen)|m[áa]s (baja|bajo|flojo|floja|suave)|un poco menos|baja un poco|baja m[áa]s)$')
+        .hasMatch(f)) {
       accion = 'menos';
     }
     if (accion == null) return null;
     for (final id in ids) {
       final dominio = id.split('.').first;
       final e = entities[id]!;
-      Future<void> s(String servicio, [Map<String, dynamic> extra = const {}]) =>
+      Future<void> s(String servicio,
+              [Map<String, dynamic> extra = const {}]) =>
           service(dominio, servicio, {'entity_id': id, ...extra});
       switch ((dominio, accion)) {
         case ('light', 'on'):
@@ -2126,7 +2529,9 @@ class HaHome extends ChangeNotifier {
           await s('close_cover');
         case ('climate', 'mas' || 'menos'):
           final actual = (e.attributes['temperature'] as num?)?.toDouble();
-          if (actual != null) await s('set_temperature', {'temperature': actual + (accion == 'mas' ? 1 : -1)});
+          if (actual != null)
+            await s('set_temperature',
+                {'temperature': actual + (accion == 'mas' ? 1 : -1)});
         case ('climate', 'on'):
           await s('turn_on');
         case ('climate', 'off'):
@@ -2150,7 +2555,9 @@ class HaHome extends ChangeNotifier {
 
   List<String>? _partirOrdenes(String texto) {
     final trozos = texto
-        .split(RegExp(r'\s*,\s*|\s+y luego\s+|\s+y despu[ée]s\s+|\s+luego\s+|\s+y\s+', caseSensitive: false))
+        .split(RegExp(
+            r'\s*,\s*|\s+y luego\s+|\s+y despu[ée]s\s+|\s+luego\s+|\s+y\s+',
+            caseSensitive: false))
         .map((p) => normalizarOrden(p))
         .where((p) => p.isNotEmpty)
         .toList();
@@ -2162,7 +2569,8 @@ class HaHome extends ChangeNotifier {
   /// La IA respondiendo "en directo": cada frase se entrega en cuanto está escrita,
   /// para que Auré empiece a hablar sin esperar a la respuesta entera.
   Future<Map<String, dynamic>?> _procesarEnVivo(String texto,
-      {required void Function(String frase) alFrase, required Duration espera}) async {
+      {required void Function(String frase) alFrase,
+      required Duration espera}) async {
     final ws = _ws;
     final pipeline = _pipeline;
     if (ws == null || pipeline == null) return null;
@@ -2172,7 +2580,8 @@ class HaHome extends ChangeNotifier {
     var haHablado = false;
     void soltar({bool todo = false}) {
       while (true) {
-        final m = RegExp(r'^(.+?[.!?…:])\s+', dotAll: true).firstMatch(pendiente);
+        final m =
+            RegExp(r'^(.+?[.!?…:])\s+', dotAll: true).firstMatch(pendiente);
         if (m == null) break;
         final frase = m.group(1)!.trim();
         pendiente = pendiente.substring(m.end);
@@ -2194,7 +2603,8 @@ class HaHome extends ChangeNotifier {
       if (tipo == 'intent-progress' && datos is Map) {
         final delta = datos['chat_log_delta'];
         if (delta is Map) {
-          if (delta['role'] == 'assistant' && pendiente.trim().isNotEmpty) soltar(todo: true);
+          if (delta['role'] == 'assistant' && pendiente.trim().isNotEmpty)
+            soltar(todo: true);
           final trozo = delta['content'];
           if (trozo is String && trozo.isNotEmpty) {
             pendiente += trozo;
@@ -2204,7 +2614,9 @@ class HaHome extends ChangeNotifier {
       } else if (tipo == 'intent-end') {
         soltar(todo: true);
         final salida = datos is Map ? datos['intent_output'] : null;
-        if (!hecho.isCompleted) hecho.complete(salida is Map ? Map<String, dynamic>.from(salida) : null);
+        if (!hecho.isCompleted)
+          hecho.complete(
+              salida is Map ? Map<String, dynamic>.from(salida) : null);
       } else if (tipo == 'error' || tipo == 'run-end') {
         if (!hecho.isCompleted) hecho.complete(null);
       }
@@ -2225,7 +2637,12 @@ class HaHome extends ChangeNotifier {
       final limite = haHablado ? const Duration(minutes: 3) : espera;
       final queda = limite - reloj.elapsed;
       if (queda <= Duration.zero) break;
-      await Future.any([hecho.future, Future<void>.delayed(queda > const Duration(seconds: 1) ? const Duration(seconds: 1) : queda)]);
+      await Future.any([
+        hecho.future,
+        Future<void>.delayed(queda > const Duration(seconds: 1)
+            ? const Duration(seconds: 1)
+            : queda)
+      ]);
     }
     final r = hecho.isCompleted ? await hecho.future : null;
     // Deja de escuchar esta respuesta un poco después (pueden llegar los últimos avisos).
@@ -2242,21 +2659,24 @@ class HaHome extends ChangeNotifier {
   /// ¿Hay salida a internet? Comprobación rápida (1,5 s como mucho).
   static Future<bool> hayInternet() async {
     try {
-      final r = await InternetAddress.lookup('one.one.one.one').timeout(const Duration(milliseconds: 1500));
+      final r = await InternetAddress.lookup('one.one.one.one')
+          .timeout(const Duration(milliseconds: 1500));
       return r.isNotEmpty && r.first.rawAddress.isNotEmpty;
     } catch (_) {
       return false;
     }
   }
 
-  Future<String> talk(String texto, {void Function()? alPensar, void Function(String frase)? alFrase}) async {
+  Future<String> talk(String texto,
+      {void Function()? alPensar, void Function(String frase)? alFrase}) async {
     ultimoAprendible = null;
     ultimaFueAccion = false;
     _marcarQuienHabla();
     await _refrescarAgente();
     final contexto = await _resolverContexto(texto);
     if (contexto != null) return contexto;
-    final limpio = texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
+    final limpio =
+        texto.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,]'), '').trim();
     final esConfirmacion = _confirmacion.hasMatch(limpio);
     var prefijo = '';
     if (agente != null && primeroLocal && (!esConfirmacion || _hayPendiente)) {
@@ -2273,7 +2693,9 @@ class HaHome extends ChangeNotifier {
         }
         if (hechas.isNotEmpty && faltan.isEmpty) {
           ultimaFueAccion = hechas.length > 1 || ultimaFueAccion;
-          return hechas.length > 2 ? t('talk.hechoVarias', {'n': '${hechas.length}'}) : hechas.join(' ');
+          return hechas.length > 2
+              ? t('talk.hechoVarias', {'n': '${hechas.length}'})
+              : hechas.join(' ');
         }
         if (hechas.isNotEmpty) {
           // Lo que no ha sabido hacer al momento se lo pide a la IA.
@@ -2291,17 +2713,24 @@ class HaHome extends ChangeNotifier {
       Voz.i.sinInternet = false;
     }
     // "Aprende que cuando diga X, haz Y": se guarda como atajo instantáneo (solo el propietario).
-    final aprende = RegExp(r'^(?:oye\s+)?(?:aur[eé]\s*,?\s*)?(?:apr[eé]ndete|aprende)\s+que\s+cuando\s+(?:te\s+)?diga\s+(.+?)\s*,?\s+(?:haz|hagas|es|significa|quiero decir|tienes que)\s+(.+)$', caseSensitive: false)
+    final aprende = RegExp(
+            r'^(?:oye\s+)?(?:aur[eé]\s*,?\s*)?(?:apr[eé]ndete|aprende)\s+que\s+cuando\s+(?:te\s+)?diga\s+(.+?)\s*,?\s+(?:haz|hagas|es|significa|quiero decir|tienes que)\s+(.+)$',
+            caseSensitive: false)
         .firstMatch(texto.trim().replaceAll(RegExp(r'[¿?¡!.]'), ''));
     if (aprende != null && esAdmin) {
-      final frase = aprende.group(1)!.replaceAll(RegExp(r'^[«"]|[»"]$'), '').trim();
+      final frase =
+          aprende.group(1)!.replaceAll(RegExp(r'^[«"]|[»"]$'), '').trim();
       final orden = aprende.group(2)!.trim();
-      final error = await crearAtajo(frases: [frase], ordenes: orden.split(RegExp(r'\s+y (?:luego|después|despues)\s+')));
+      final error = await crearAtajo(
+          frases: [frase],
+          ordenes: orden.split(RegExp(r'\s+y (?:luego|después|despues)\s+')));
       return error ?? 'Aprendido. Cuando digas «$frase», haré: $orden.';
     }
     final antes = _fotoControlables();
     // Una IA grande puede tardar más que el asistente de serie.
-    final aviso = alPensar == null ? null : Timer(const Duration(milliseconds: 700), alPensar);
+    final aviso = alPensar == null
+        ? null
+        : Timer(const Duration(milliseconds: 700), alPensar);
     var enDirecto = false;
     Map<String, dynamic>? data;
     // Nunca más de 30 segundos esperando: mejor decir que no ha podido que dejar a nadie colgado.
@@ -2319,22 +2748,27 @@ class HaHome extends ChangeNotifier {
     // con el tiempo que quede.
     final queda = limite - reloj.elapsed;
     if (data == null && !enDirecto && queda > const Duration(seconds: 5)) {
-      data = await _procesar(texto, agenteId: agente, conversacion: _conversacionId, espera: queda);
+      data = await _procesar(texto,
+          agenteId: agente, conversacion: _conversacionId, espera: queda);
     }
     aviso?.cancel();
-    final errorIa = data != null && data['response']?['response_type'] == 'error';
+    final errorIa =
+        data != null && data['response']?['response_type'] == 'error';
     if ((data == null || errorIa) && !enDirecto && !await hayInternet()) {
       // Se ha ido internet: durante 2 minutos no se espera a la IA (respuesta al momento).
       _sinIaHasta = DateTime.now().add(const Duration(minutes: 2));
       Voz.i.sinInternet = true;
       return prefijo + t('talk.sinInternet');
     }
-    if (data == null && !enDirecto && reloj.elapsed >= limite - const Duration(seconds: 5)) {
+    if (data == null &&
+        !enDirecto &&
+        reloj.elapsed >= limite - const Duration(seconds: 5)) {
       return t('talk.lento');
     }
     if (data != null && esAdmin) {
       // Lo que la IA ha cambiado en la casa: se puede guardar para que la próxima vez sea instantáneo.
-      unawaited(_detectarAprendible(texto, antes, (data['response']?['speech']?['plain']?['speech'] as String?) ?? ''));
+      unawaited(_detectarAprendible(texto, antes,
+          (data['response']?['speech']?['plain']?['speech'] as String?) ?? ''));
     }
     if (data == null) return enDirecto ? '' : t('talk.error');
     _conversacionId = data['conversation_id'] as String? ?? _conversacionId;
@@ -2348,28 +2782,80 @@ class HaHome extends ChangeNotifier {
 String normalizarOrden(String frase) {
   var f = ' ${frase.toLowerCase().replaceAll(RegExp(r'[¿?¡!.,;]'), ' ')} ';
   const fuera = [
-    'por favor', 'porfa', 'porfavor', 'oye', 'hey', 'auré', 'aure', 'venga', 'vale',
-    'me puedes', 'me podrías', 'me podrias', 'puedes', 'podrías', 'podrias', 'quieres',
-    'quiero que', 'necesito que', 'haz el favor de', 'serías tan amable de', 'me haces el favor de',
-    'ahora mismo', 'un momento',
+    'por favor',
+    'porfa',
+    'porfavor',
+    'oye',
+    'hey',
+    'auré',
+    'aure',
+    'venga',
+    'vale',
+    'me puedes',
+    'me podrías',
+    'me podrias',
+    'puedes',
+    'podrías',
+    'podrias',
+    'quieres',
+    'quiero que',
+    'necesito que',
+    'haz el favor de',
+    'serías tan amable de',
+    'me haces el favor de',
+    'ahora mismo',
+    'un momento',
   ];
   for (final x in fuera) {
     f = f.replaceAll(' $x ', ' ');
   }
   const verbos = {
-    'encender': 'enciende', 'enciendas': 'enciende', 'apagar': 'apaga', 'apagues': 'apaga',
-    'subir': 'sube', 'subas': 'sube', 'bajar': 'baja', 'bajes': 'baja', 'poner': 'pon', 'pongas': 'pon',
-    'cambiar': 'cambia', 'cambies': 'cambia', 'abrir': 'abre', 'abras': 'abre', 'cerrar': 'cierra',
-    'cierres': 'cierra', 'quitar': 'quita', 'quites': 'quita', 'activar': 'activa', 'actives': 'activa',
-    'desactivar': 'desactiva', 'desactives': 'desactiva', 'decir': 'di', 'digas': 'di', 'parar': 'para',
-    'pares': 'para', 'añadir': 'añade', 'añadas': 'añade', 'ponerme': 'pon', 'recordar': 'recuerda',
+    'encender': 'enciende',
+    'enciendas': 'enciende',
+    'apagar': 'apaga',
+    'apagues': 'apaga',
+    'subir': 'sube',
+    'subas': 'sube',
+    'bajar': 'baja',
+    'bajes': 'baja',
+    'poner': 'pon',
+    'pongas': 'pon',
+    'cambiar': 'cambia',
+    'cambies': 'cambia',
+    'abrir': 'abre',
+    'abras': 'abre',
+    'cerrar': 'cierra',
+    'cierres': 'cierra',
+    'quitar': 'quita',
+    'quites': 'quita',
+    'activar': 'activa',
+    'actives': 'activa',
+    'desactivar': 'desactiva',
+    'desactives': 'desactiva',
+    'decir': 'di',
+    'digas': 'di',
+    'parar': 'para',
+    'pares': 'para',
+    'añadir': 'añade',
+    'añadas': 'añade',
+    'ponerme': 'pon',
+    'recordar': 'recuerda',
   };
   verbos.forEach((de, a) => f = f.replaceAll(' $de ', ' $a '));
   // "enciéndeme la luz" -> "enciende la luz"
-  f = f.replaceAllMapped(RegExp(r' (enciéndeme|apágame|súbeme|bájame|ponme|cámbiame|ábreme|ciérrame) '), (m) {
+  f = f.replaceAllMapped(
+      RegExp(
+          r' (enciéndeme|apágame|súbeme|bájame|ponme|cámbiame|ábreme|ciérrame) '),
+      (m) {
     const mapa = {
-      'enciéndeme': 'enciende', 'apágame': 'apaga', 'súbeme': 'sube', 'bájame': 'baja', 'ponme': 'pon',
-      'cámbiame': 'cambia', 'ábreme': 'abre', 'ciérrame': 'cierra',
+      'enciéndeme': 'enciende',
+      'apágame': 'apaga',
+      'súbeme': 'sube',
+      'bájame': 'baja',
+      'ponme': 'pon',
+      'cámbiame': 'cambia',
+      'ábreme': 'abre',
+      'ciérrame': 'cierra',
     };
     return ' ${mapa[m.group(1)]} ';
   });
