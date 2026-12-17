@@ -24,6 +24,9 @@ class AureColors {
   /// Estados críticos no forman parte de la paleta decorativa.
   static const alertaCritica = Color(0xFFFF5252);
   static const alertaAdvertencia = Color(0xFFFF9800);
+
+  /// Color de los pictogramas de marcas/servicios. No cambia con la casa.
+  static const marcaServicio = Color(0xFFD4B57A);
 }
 
 const _pesos = [

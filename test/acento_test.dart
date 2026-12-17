@@ -47,7 +47,6 @@ void main() {
     const camara = Color(0xFF2A72D4);
     const timbre = Color(0xFF7C3AED);
     const multimedia = Color(0xFFE91E63);
-    const logoServicio = Color(0xFF1DB954);
     const fotoPerfil = Color(0xFF00BCD4);
 
     await AcentoStore.i.cambiar(Acento.esmeralda);
@@ -59,7 +58,7 @@ void main() {
               ColoredBox(key: ValueKey('camara'), color: camara),
               ColoredBox(key: ValueKey('timbre'), color: timbre),
               ColoredBox(key: ValueKey('multimedia'), color: multimedia),
-              ColoredBox(key: ValueKey('logo-servicio'), color: logoServicio),
+              ColoredBox(key: ValueKey('logo-servicio'), color: AureColors.marcaServicio),
               ColoredBox(key: ValueKey('foto-perfil'), color: fotoPerfil),
               ColoredBox(key: ValueKey('alerta-critica'), color: AureColors.alertaCritica),
               ColoredBox(key: ValueKey('alerta-advertencia'), color: AureColors.alertaAdvertencia),
@@ -74,7 +73,7 @@ void main() {
     expect(_color(tester, 'camara'), camara);
     expect(_color(tester, 'timbre'), timbre);
     expect(_color(tester, 'multimedia'), multimedia);
-    expect(_color(tester, 'logo-servicio'), logoServicio);
+    expect(_color(tester, 'logo-servicio'), AureColors.marcaServicio);
     expect(_color(tester, 'foto-perfil'), fotoPerfil);
     expect(_color(tester, 'alerta-critica'), AureColors.alertaCritica);
     expect(_color(tester, 'alerta-advertencia'), AureColors.alertaAdvertencia);

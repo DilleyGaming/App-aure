@@ -478,9 +478,10 @@ class _AureConectaScreenState extends State<AureConectaScreen> {
                     : AureColors.panelAlto,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(_iconoConector(conector),
-                  color:
-                      conectado ? AureColors.doradoClaro : AureColors.dorado),
+              child: Icon(
+                _iconoConector(conector),
+                color: AureColors.marcaServicio,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
