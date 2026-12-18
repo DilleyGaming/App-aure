@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "path_glob": "backup.tar!/example.txt",
+      "detector": "email",
+      "fingerprint": "0000000000000000"
+    }
+  ]
+}

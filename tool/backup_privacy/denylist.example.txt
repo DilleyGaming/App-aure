@@ -1,0 +1,4 @@
+# Runtime denylist template (copy outside source control and populate locally).
+# One project-forbidden person, address, account, SSID, host, or device identifier per line.
+# Matching is case/accent/punctuation insensitive. Never commit the populated file.
+IDENTIFICADOR_SINTETICO_CAMBIAR
