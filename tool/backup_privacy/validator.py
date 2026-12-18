@@ -22,7 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
+LOGICAL_ROOT = "backup"
 ARCHIVE_SUFFIXES = (".tar", ".tar.gz", ".tgz")
 TEXT_SUFFIXES = {".txt", ".log", ".conf", ".cfg", ".ini", ".json", ".yaml", ".yml", ".xml", ".csv", ".md", ".storage"}
 SQLITE_SUFFIXES = {".db", ".sqlite", ".sqlite3"}
@@ -47,6 +48,8 @@ class Limits:
     max_total_bytes: int = 512 * 1024 * 1024
     max_ratio: int = 200
     max_sql_rows: int = 100_000
+    max_input_bytes: int = 1024 * 1024 * 1024
+    max_metadata_bytes: int = 64 * 1024
 
 @dataclass
 class Budget:
@@ -64,14 +67,15 @@ class Finding:
 @dataclass
 class Policy:
     rules: list[dict[str, str]] = field(default_factory=list)
+    binary_rules: list[dict[str, str]] = field(default_factory=list)
 
     @classmethod
     def load(cls, path: Path | None) -> "Policy":
         if not path:
             return cls()
         data = json.loads(path.read_text(encoding="utf-8"))
-        if set(data) - {"version", "rules"} or data.get("version") != 1 or not isinstance(data.get("rules"), list):
-            raise ValidationError("allowlist must be JSON policy version 1 with a rules array")
+        if set(data) - {"version", "rules", "binary_rules"} or data.get("version") not in (1, 2) or not isinstance(data.get("rules"), list):
+            raise ValidationError("allowlist must be JSON policy version 1/2 with a rules array")
         rules = []
         for rule in data["rules"]:
             if not isinstance(rule, dict) or set(rule) != {"path_glob", "detector", "fingerprint"}:
@@ -81,10 +85,21 @@ class Policy:
             if not re.fullmatch(r"[0-9a-f]{16}", str(rule["fingerprint"])):
                 raise ValidationError("allowlist fingerprint must be 16 lowercase hex characters")
             rules.append({k: str(v) for k, v in rule.items()})
-        return cls(rules)
+        binary_rules = []
+        for rule in data.get("binary_rules", []):
+            if data.get("version") != 2 or not isinstance(rule, dict) or set(rule) != {"sha256", "type"}:
+                raise ValidationError("binary rules require policy version 2 and exactly sha256,type")
+            if not re.fullmatch(r"[0-9a-f]{64}", str(rule["sha256"])) or not re.fullmatch(r"[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*", str(rule["type"])):
+                raise ValidationError("binary rule sha256/type is invalid")
+            binary_rules.append({k: str(v) for k, v in rule.items()})
+        return cls(rules, binary_rules)
 
     def allows(self, finding: Finding) -> bool:
         return any(fnmatch.fnmatch(finding.path, r["path_glob"]) and finding.detector == r["detector"] and finding.fingerprint == r["fingerprint"] for r in self.rules)
+
+    def allows_binary(self, data: bytes, media_type: str) -> bool:
+        digest = hashlib.sha256(data).hexdigest()
+        return any(r == {"sha256": digest, "type": media_type} for r in self.binary_rules)
 
 def normalize(value: str) -> str:
     value = unicodedata.normalize("NFKD", value).casefold()
@@ -161,10 +176,19 @@ class Scanner:
             con = sqlite3.connect(uri, uri=True)
             try:
                 con.execute("PRAGMA query_only=ON")
-                tables = con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
+                tables = con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name COLLATE BINARY").fetchall()
                 for (table,) in tables:
+                    self.scan_text(str(table), f"{path}:schema.table", "sqlite_metadata")
                     quoted = '"' + str(table).replace('"', '""') + '"'
-                    cur = con.execute(f"SELECT * FROM {quoted}")
+                    columns = con.execute(f"PRAGMA table_info({quoted})").fetchall()
+                    for column in columns:
+                        self.scan_text(str(column[1]), f"{path}:schema.column", "sqlite_metadata")
+                    # Prefer declared primary-key order; otherwise sort by every
+                    # column. Duplicate rows are indistinguishable to the scanner.
+                    primary = [c for c in sorted(columns, key=lambda item: item[5]) if c[5]]
+                    ordering = primary or columns
+                    order = ",".join('"' + str(c[1]).replace('"', '""') + '" COLLATE BINARY' for c in ordering)
+                    cur = con.execute(f"SELECT * FROM {quoted}" + (f" ORDER BY {order}" if order else ""))
                     for row_index, row in enumerate(cur):
                         self.budget.sql_rows += 1
                         if self.budget.sql_rows > self.limits.max_sql_rows:
@@ -193,10 +217,17 @@ class Scanner:
                 self.scan_object(json.loads(data.decode("utf-8")), path)
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ValidationError(f"invalid JSON in {location_ref(path)}: {exc.__class__.__name__}") from exc
-        elif Path(lower).suffix in TEXT_SUFFIXES or b"\x00" not in data[:4096]:
-            text = data.decode("utf-8", "replace")
+        elif Path(lower).suffix in TEXT_SUFFIXES or is_probably_text(data):
+            try:
+                text = data.decode("utf-8", "strict")
+            except UnicodeDecodeError as exc:
+                raise ValidationError(f"declared text is not valid UTF-8 at {location_ref(path)}") from exc
             # YAML is scanned as key/value text even without an unsafe/object-constructing YAML loader.
             self.scan_text(text, path, "yaml" if lower.endswith((".yaml", ".yml")) else "text")
+        else:
+            media_type = detect_binary_type(data)
+            if not self.policy.allows_binary(data, media_type):
+                raise ValidationError(f"uninspectable binary requires exact sha256/type allowlist: {media_type} at {location_ref(path)}")
 
     def scan_tar(self, data: bytes, path: str, depth: int = 0) -> None:
         compressed = max(len(data), 1)
@@ -217,6 +248,19 @@ class Scanner:
                     raise ValidationError("archive member count limit exceeded")
                 if not safe_member_name(member.name):
                     raise ValidationError(f"unsafe archive path rejected: {location_ref(path + '!/' + member.name)}")
+                metadata_path = f"{path}!/{member.name}:tar_metadata"
+                self.scan_text(member.name, metadata_path, "tar_name")
+                self.scan_text(member.uname or "", metadata_path, "tar_uname")
+                self.scan_text(member.gname or "", metadata_path, "tar_gname")
+                metadata_size = sum(len(str(k).encode("utf-8", "replace")) + len(str(v).encode("utf-8", "replace")) for k, v in member.pax_headers.items())
+                if metadata_size > self.limits.max_metadata_bytes:
+                    raise ValidationError("tar PAX metadata exceeds safe limit")
+                for key in sorted(member.pax_headers):
+                    value = str(member.pax_headers[key])
+                    if any(ord(c) < 32 and c not in "\t\n\r" for c in str(key) + value):
+                        raise ValidationError("tar PAX metadata contains unsafe control characters")
+                    self.scan_text(str(key), metadata_path, "tar_pax_key")
+                    self.scan_text(value, metadata_path, "tar_pax_value")
                 if member.issym() or member.islnk() or member.isdev() or member.isfifo():
                     raise ValidationError(f"links/devices/FIFOs are forbidden in backup archives: {location_ref(path + '!/' + member.name)}")
                 if not (member.isfile() or member.isdir()):
@@ -240,6 +284,40 @@ class Scanner:
                             pass
                     self.scan_blob(blob, child, depth + 1)
 
+def is_probably_text(data: bytes) -> bool:
+    try:
+        text = data.decode("utf-8", "strict")
+    except UnicodeDecodeError:
+        return False
+    return not any(ord(c) < 32 and c not in "\t\n\r" for c in text)
+
+
+def detect_binary_type(data: bytes) -> str:
+    signatures = (
+        (b"\x89PNG\r\n\x1a\n", "image/png"),
+        (b"\xff\xd8\xff", "image/jpeg"),
+        (b"GIF87a", "image/gif"), (b"GIF89a", "image/gif"),
+        (b"RIFF", "application/riff"), (b"%PDF-", "application/pdf"),
+        (b"PK\x03\x04", "application/zip"),
+    )
+    return next((kind for magic, kind in signatures if data.startswith(magic)), "application/octet-stream")
+
+
+def read_outer(path: Path, limit: int) -> tuple[bytes, str]:
+    """Read once in bounded chunks while computing the outer checksum."""
+    digest = hashlib.sha256()
+    chunks: list[bytes] = []
+    total = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            total += len(chunk)
+            if total > limit:
+                raise ValidationError(f"input exceeds maximum size ({limit} bytes)")
+            digest.update(chunk)
+            chunks.append(chunk)
+    return b"".join(chunks), digest.hexdigest()
+
+
 def load_denylist(path: Path) -> list[str]:
     values = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -255,6 +333,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allowlist", type=Path, help="reviewed JSON allowlist policy")
     p.add_argument("--report", type=Path, help="write sanitized JSON report (default: stdout)")
     p.add_argument("--max-total-mib", type=int, default=512)
+    p.add_argument("--max-input-mib", type=int, default=1024, help="maximum outer input size")
     return p
 
 def main(argv: list[str] | None = None) -> int:
@@ -262,9 +341,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not args.backup.is_file():
             raise ValidationError("backup path must be a regular file")
-        scanner = Scanner(load_denylist(args.denylist), Policy.load(args.allowlist), Limits(max_total_bytes=args.max_total_mib * 1024 * 1024))
-        checksum = hashlib.sha256(args.backup.read_bytes()).hexdigest()
-        scanner.scan_tar(args.backup.read_bytes(), args.backup.name)
+        if args.max_input_mib <= 0 or args.max_total_mib <= 0:
+            raise ValidationError("size limits must be positive")
+        limits = Limits(max_total_bytes=args.max_total_mib * 1024 * 1024, max_input_bytes=args.max_input_mib * 1024 * 1024)
+        scanner = Scanner(load_denylist(args.denylist), Policy.load(args.allowlist), limits)
+        outer, checksum = read_outer(args.backup, limits.max_input_bytes)
+        scanner.scan_tar(outer, LOGICAL_ROOT)
         status = "fail" if scanner.findings else "pass"
         report = {
             "schema_version": 1,
@@ -282,10 +364,16 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(output)
         return 2 if scanner.findings else 0
     except (OSError, ValueError, ValidationError, json.JSONDecodeError) as exc:
-        report = {"schema_version": 1, "validator_version": VERSION, "status": "error", "error": str(exc)}
+        # OSError text can expose host paths and account names.
+        message = "I/O operation failed" if isinstance(exc, OSError) else str(exc)
+        report = {"schema_version": 1, "validator_version": VERSION, "status": "error", "error": message}
         output = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
         if getattr(args, "report", None):
-            args.report.write_text(output, encoding="utf-8")
+            try:
+                args.report.write_text(output, encoding="utf-8")
+            except OSError:
+                # Do not let a second I/O failure produce a traceback with paths.
+                sys.stderr.write(json.dumps({"schema_version": 1, "validator_version": VERSION, "status": "error", "error": "I/O operation failed"}, indent=2) + "\n")
         else:
             sys.stderr.write(output)
         return 3

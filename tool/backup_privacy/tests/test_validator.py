@@ -16,11 +16,14 @@ sys.path.insert(0, str(HERE.parent.parent))
 from tool.backup_privacy.validator import Limits, Policy, Scanner, ValidationError, fingerprint  # noqa: E402
 
 
-def tar_bytes(entries: dict[str, bytes], *, link: tuple[str, str] | None = None, compressed: bool = False) -> bytes:
+def tar_bytes(entries: dict[str, bytes], *, link: tuple[str, str] | None = None, compressed: bool = False,
+              metadata: dict[str, tuple[str, str, dict[str, str]]] | None = None) -> bytes:
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz" if compressed else "w") as tf:
         for name, data in entries.items():
             info = tarfile.TarInfo(name)
+            if metadata and name in metadata:
+                info.uname, info.gname, info.pax_headers = metadata[name]
             info.size = len(data)
             tf.addfile(info, io.BytesIO(data))
         if link:
@@ -31,13 +34,14 @@ def tar_bytes(entries: dict[str, bytes], *, link: tuple[str, str] | None = None,
     return out.getvalue()
 
 
-def sqlite_bytes(value: str) -> bytes:
+def sqlite_bytes(value: str | list[str]) -> bytes:
+    values = [value] if isinstance(value, str) else value
     fd, name = tempfile.mkstemp(suffix=".sqlite")
     os.close(fd)
     try:
         con = sqlite3.connect(name)
         con.execute("CREATE TABLE events(payload TEXT)")
-        con.execute("INSERT INTO events VALUES (?)", (value,))
+        con.executemany("INSERT INTO events VALUES (?)", [(item,) for item in values])
         con.commit(); con.close()
         return Path(name).read_bytes()
     finally:
@@ -103,6 +107,73 @@ class ScannerTests(unittest.TestCase):
             p = Path(td) / "policy.json"; p.write_text(json.dumps(bad))
             with self.assertRaises(ValidationError):
                 Policy.load(p)
+
+    def test_sqlite_locations_are_deterministic_across_insertion_order(self):
+        results = []
+        for values in (["zzz", "Persona Azul 42"], ["Persona Azul 42", "zzz"]):
+            scanner = self.scanner()
+            scanner.scan_sqlite(sqlite_bytes(values), "backup!/history.sqlite")
+            results.append([(f.path, f.detector, f.fingerprint, f.source) for f in scanner.findings])
+        self.assertEqual(results[0], results[1])
+
+    def test_scans_normalized_filename_and_tar_metadata(self):
+        cases = (
+            ("Persona_Azul-42.txt", ("safe", "safe", {}), "tar_name"),
+            ("safe.txt", ("persona-azul42", "safe", {}), "tar_uname"),
+            ("safe.txt", ("safe", "safe", {"comment": "PERSONA AZUL 42"}), "tar_pax_value"),
+        )
+        for name, metadata, source in cases:
+            with self.subTest(source=source):
+                archive = tar_bytes({name: b"safe"}, metadata={name: metadata})
+                scanner = self.scanner()
+                scanner.scan_tar(archive, "backup")
+                self.assertIn(source, {f.source for f in scanner.findings if f.detector == "forbidden_identifier"})
+
+    def test_unknown_binary_fails_closed_and_exact_hash_type_allows(self):
+        blob = b"\x00\x01private-binary"
+        with self.assertRaisesRegex(ValidationError, "exact sha256/type"):
+            self.scanner().scan_tar(tar_bytes({"opaque.bin": blob}), "backup")
+        import hashlib
+        policy = Policy(binary_rules=[{"sha256": hashlib.sha256(blob).hexdigest(), "type": "application/octet-stream"}])
+        self.scanner(policy=policy).scan_tar(tar_bytes({"opaque.bin": blob}), "backup")
+        wrong_type = Policy(binary_rules=[{"sha256": hashlib.sha256(blob).hexdigest(), "type": "image/png"}])
+        with self.assertRaises(ValidationError):
+            self.scanner(policy=wrong_type).scan_tar(tar_bytes({"opaque.bin": blob}), "backup")
+
+    def test_cli_same_content_renamed_has_deterministic_findings(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            payload = tar_bytes({"note.txt": b"synthetic.user@example.test"})
+            deny = root / "deny.txt"; deny.write_text("Persona Azul 42\n")
+            reports = []
+            for name in ("one.tar", "renamed.tar"):
+                backup = root / name; backup.write_bytes(payload)
+                report = root / (name + ".json")
+                proc = subprocess.run([sys.executable, str(HERE / "validator.py"), str(backup), "--denylist", str(deny), "--report", str(report)], capture_output=True, text=True)
+                self.assertEqual(proc.returncode, 2)
+                reports.append(json.loads(report.read_text()))
+            self.assertEqual(reports[0], reports[1])
+
+    def test_cli_enforces_outer_size_and_sanitizes_oserror(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            backup = root / "large.tar"; backup.write_bytes(b"x" * (1024 * 1024 + 1))
+            deny = root / "deny.txt"; deny.write_text("Persona Azul 42\n")
+            proc = subprocess.run([sys.executable, str(HERE / "validator.py"), str(backup), "--denylist", str(deny), "--max-input-mib", "1"], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 3)
+            self.assertIn("maximum size", proc.stderr)
+            missing = root / "contains-private-name.txt"
+            proc = subprocess.run([sys.executable, str(HERE / "validator.py"), str(backup), "--denylist", str(missing)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 3)
+            self.assertEqual(json.loads(proc.stderr)["error"], "I/O operation failed")
+            self.assertNotIn("contains-private-name", proc.stderr)
+            # A failure while writing the requested report must also avoid a
+            # traceback containing its private path.
+            private_dir = root / "private-report-name"; private_dir.mkdir()
+            proc = subprocess.run([sys.executable, str(HERE / "validator.py"), str(backup), "--denylist", str(deny), "--report", str(private_dir)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 3)
+            self.assertEqual(json.loads(proc.stderr)["error"], "I/O operation failed")
+            self.assertNotIn("private-report-name", proc.stderr)
 
     def test_cli_report_is_sanitized_and_checksummed(self):
         secret = "token=THIS_IS_A_SYNTHETIC_TOKEN_VALUE_1234567890"

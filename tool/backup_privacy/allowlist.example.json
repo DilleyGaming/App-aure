@@ -1,10 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
-      "path_glob": "backup.tar!/example.txt",
+      "path_glob": "backup!/example.txt",
       "detector": "email",
       "fingerprint": "0000000000000000"
+    }
+  ],
+  "binary_rules": [
+    {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "type": "application/octet-stream"
     }
   ]
 }

@@ -38,41 +38,46 @@ python3 tool/backup_privacy/validator.py backup-inspeccion.tar \
 
 Resultado exigido: código `0`, `status: pass`, cero hallazgos y SHA-256 igual al de la copia inspeccionada. Los códigos `2` (hallazgos) y `3` (entrada insegura, límite, formato o cifrado) bloquean la entrega. El informe sólo conserva token de ubicación no reversible, detector y fingerprint; jamás la ruta ni el valor originales. Los identificadores del denylist no se pueden exceptuar.
 
-El escáner no extrae tar y rechaza rutas absolutas/transversales, enlaces, dispositivos, miembros/tamaños/profundidad/ratio excesivos. Recorre tar anidados, JSON, YAML/texto y SQLite en modo de sólo lectura. Aun así, los formatos desconocidos o datos ocultos en binarios requieren revisión adicional; un `pass` no demuestra ausencia universal de información.
+El escáner no extrae tar y rechaza rutas absolutas/transversales, enlaces, dispositivos, miembros/tamaños/profundidad/ratio excesivos y una entrada exterior superior a `--max-input-mib`. El SHA exterior se calcula en streaming durante una única lectura limitada. Recorre tar anidados, nombres normalizados de miembros, `uname`/`gname`, metadatos PAX acotados, JSON, YAML/texto y tablas/filas SQLite en orden determinista. Todo binario no inspeccionable bloquea la entrega salvo una regla v2 con **SHA-256 completo y tipo exactos**; no se permiten comodines. La raíz lógica constante `backup` hace que renombrar el tar exterior no cambie fingerprints ni informe. Los errores de sistema se sanean para no filtrar rutas.
 
 ## 3. Backup maestro cifrado
 
 1. Sin reanudar actividad ni cambiar configuración, crear desde Home Assistant el backup completo final con protección/cifrado oficial y contraseña aleatoria fuerte. Para una versión de HA que use SecureTar/emergency kit, conservar el kit/clave de emergencia por separado.
 2. Descargar el artefacto cifrado directamente al soporte de custodia. No intentar “cifrar” un tar manualmente ni renombrar archivos.
 3. **Verificación fuerte:** usando la ruta oficial de Home Assistant/securetar compatible con esa versión y la clave correcta, descifrar temporalmente una copia del backup final en el volumen cifrado aislado. Ejecutar otra vez el validador y exigir `pass`. Si la API/herramienta oficial no está disponible, marcar la validación del backup final como pendiente y bloquear la liberación; no simular descifrado.
-4. Destruir de forma segura las copias descifradas y sus temporales tras conservar únicamente el informe saneado. El informe sólo vincula privacidad al SHA-256 de la copia descifrada; el manifiesto vincula la entrega al SHA-256 del artefacto cifrado.
+4. Mantener la copia descifrada únicamente en el volumen aislado hasta crear y verificar la atestación final. Después destruirla de forma segura junto con sus temporales, conservando sólo el informe saneado. El informe vincula privacidad al SHA-256 de la copia descifrada y la atestación vincula esa inspección al artefacto cifrado.
 
-## 4. Manifiesto, checksums y firma
+## 4. Manifiesto canónico y atestación firmada
 
-Crear `manifest.json` canónico (UTF-8) junto al backup, sin contraseñas, tokens, nombres personales ni ubicaciones reales. Campos mínimos:
+La liberación usa `tool/backup_attestation/attest.py`: vincula SHA-256 y tamaño del backup cifrado, copia descifrada inspeccionada e informe; SHA-256/versión del validador; versiones de herramientas; e ID de evidencia del simulacro. El generador exige que el informe sea `pass`, que su `backup_sha256` coincida con la inspección y que su versión coincida con la declarada.
 
-```json
-{
-  "schema_version": 1,
-  "product": "Caja Maestra HA Green",
-  "created_utc": "AAAA-MM-DDTHH:MM:SSZ",
-  "artifact": "ha-green-master-<version>.tar",
-  "artifact_sha256": "<64 hex>",
-  "artifact_bytes": 0,
-  "encrypted": true,
-  "haos_version": "<exacta>",
-  "home_assistant_core_version": "<exacta>",
-  "supervisor_version": "<exacta>",
-  "green_hardware_revision": "<revisión>",
-  "zigbee_adapter": "ZBDongle-E",
-  "zigbee_firmware": "<exacto>",
-  "zigbee_stack": "ZHA o Zigbee2MQTT",
-  "privacy_report_sha256": "<64 hex>",
-  "restore_drill": {"result": "pass", "completed_utc": "<UTC>", "record_id": "<id no sensible>"}
-}
+La serialización canónica v1 es UTF-8 sin BOM, claves ordenadas por punto de código Unicode, separadores exactos `,`/`:`, sin espacio, y un único LF final. Sólo admite strings NFC sin controles, enteros ±(2^53−1), booleanos, null, arrays y objetos. Rechaza floats, claves duplicadas, números no finitos y bytes no canónicos. La firma cubre el archivo completo incluido el LF. El `release_id` obligatorio es `ha-green-<UTC compacta>-<primeros 32 hex del SHA cifrado>`: timestamp más 128 bits del hash evitan nombres ambiguos/colisiones prácticas.
+
+Generar una vez la clave Ed25519 **offline**; no guardar ni entregar la privada:
+
+```bash
+openssl genpkey -algorithm ED25519 -out /custodia-offline/release-private.pem
+openssl pkey -in /custodia-offline/release-private.pem -pubout -out release-public.pem
 ```
 
-Calcular con una herramienta independiente (`sha256sum`) tanto backup como informe y verificar de nuevo tras copiar al soporte. Firmar el **manifiesto y el checksum del backup** con la clave de firma de releases (por ejemplo minisign/GPG corporativo); guardar clave privada offline y distribuir la pública por canal autenticado. La firma debe fallar si cambia un byte. Registrar versión del procedimiento y del validador (`validator_version` del informe).
+Después del simulacro, crear y verificar la atestación (registrar versiones exactas, no placeholders):
+
+```bash
+python3 tool/backup_attestation/attest.py create \
+  --encrypted ha-green-master.tar --inspection backup-inspeccion-final.tar \
+  --report informe-privacidad.json --validator tool/backup_privacy/validator.py \
+  --validator-version 2.0.0 --restore-evidence-id restore:AAAA-NNN \
+  --tool-versions '{"home_assistant":"<exacta>","openssl":"<exacta>","securetar":"<exacta>"}' \
+  --private-key /custodia-offline/release-private.pem \
+  --manifest manifest.json --signature manifest.sig
+
+python3 tool/backup_attestation/attest.py verify \
+  --encrypted ha-green-master.tar --inspection backup-inspeccion-final.tar \
+  --report informe-privacidad.json --validator tool/backup_privacy/validator.py \
+  --manifest manifest.json --signature manifest.sig --public-key release-public.pem
+```
+
+Renombrar el directorio de entrega con el `release_id` impreso. Verificar de nuevo tras copiar al soporte. Publicar backup cifrado, manifiesto, firma, informe y clave pública autenticada; **no** publicar inspección descifrada ni privada. Destruir la inspección sólo después de verificar. El procedimiento completo y algoritmo están en `tool/backup_attestation/README.md`.
 
 ## 5. Simulacro obligatorio de restauración
 
@@ -81,7 +86,7 @@ Calcular con una herramienta independiente (`sha256sum`) tanto backup como infor
 3. Esperar a que terminen migraciones. Verificar arranque, login sintético, versiones, Supervisor saludable, complementos, automatizaciones y ausencia de errores de restauración.
 4. Conectar el ZBDongle-E de laboratorio y comprobar que la pila elegida reconoce el coordinador con el firmware documentado. Probar un dispositivo de laboratorio reseteado; no usar dispositivos personales.
 5. Reiniciar en frío y repetir salud básica. Confirmar que no aparecen entidades, históricos, ubicaciones, notificaciones ni cuentas ajenas al fixture sintético.
-6. Borrar el equipo de prueba. Registrar resultado, fecha UTC, versiones, operador/revisor e ID de evidencia no sensible. Actualizar `restore_drill`, recalcular el manifiesto y firmarlo definitivamente.
+6. Borrar el equipo de prueba. Registrar resultado, fecha UTC, versiones, operador/revisor e ID de evidencia no sensible. Usar ese ID como `restore_evidence_id`, generar la atestación definitiva y verificar su firma.
 
 Un backup que no haya superado este simulacro no puede llamarse “restaurable”. Repetir el simulacro después de cualquier actualización de HAOS/Core, firmware, complementos o procedimiento.
 
