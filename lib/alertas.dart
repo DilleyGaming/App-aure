@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'ha/ha_home.dart';
 import 'i18n.dart';
+import 'notificacion_evento.dart';
 import 'reposo.dart';
 import 'theme.dart';
 import 'voz.dart';
@@ -36,8 +37,19 @@ class Alertas {
     if (tipo != 'aure_aviso') return;
     final texto = datos['texto']?.toString() ?? '';
     if (texto.trim().isEmpty) return;
+    final titulo = datos['titulo']?.toString() ?? 'Auré';
+    final grupo = datos['grupo']?.toString() ?? '';
     Reposo.i.despertar();
-    avisar(texto, icono: Icons.timer_outlined);
+    avisar(
+      texto,
+      titulo: titulo,
+      notificationId: idNotificacionAureAviso(
+        titulo,
+        texto,
+        grupo: grupo,
+      ),
+      icono: Icons.timer_outlined,
+    );
   }
 
   static Future<void> iniciar() async {
@@ -88,6 +100,8 @@ class Alertas {
 
   static Future<void> avisar(
     String texto, {
+    String titulo = 'Auré',
+    int? notificationId,
     IconData icono = Icons.warning_amber_rounded,
     Color? colorEstado,
   }) async {
@@ -98,8 +112,8 @@ class Alertas {
     if (_notificacionesListas) {
       try {
         await _notificaciones.show(
-          id: _siguienteId++,
-          title: 'Auré',
+          id: notificationId ?? _siguienteId++,
+          title: titulo,
           body: texto,
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(

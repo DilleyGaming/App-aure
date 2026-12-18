@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'seguridad/politica_conexion.dart';
 import 'sesion.dart';
+import 'notificacion_evento.dart';
 
 /// Filtra las direcciones persistidas antes de que el vigía renueve un token o
 /// abra un WebSocket. Se expone para poder probar la frontera de seguridad sin
@@ -22,6 +23,13 @@ List<String>? direccionesVigiaSeguras(String? casa, String? fuera) {
   if (seguras == null) return null;
   return seguras.map((d) => d.replaceAll(RegExp(r'/+$'), '')).toList();
 }
+
+/// Con la app visible el vigía cede el aviso a la interfaz. Si ambos isolates
+/// coinciden durante una transición, usan el mismo ID determinista y Android
+/// reemplaza la notificación en vez de duplicarla.
+@visibleForTesting
+bool vigiaDebeNotificarSistema(String tipo, {required bool appVisible}) =>
+    !appVisible;
 
 /// Avisos con la app cerrada.
 ///
@@ -264,15 +272,22 @@ class _Vigia {
   }
 
   Future<void> _evento(String tipo, Map<String, dynamic> d) async {
-    if (appVisible) return; // la app ya lo enseña
+    if (!vigiaDebeNotificarSistema(tipo, appVisible: appVisible)) return;
     String titulo;
     String texto;
+    int? notificationId;
     var critico = false;
     switch (tipo) {
       case 'aure_aviso':
         texto = (d['texto'] ?? '').toString();
         if (texto.trim().isEmpty) return;
         titulo = (d['titulo'] ?? 'Auré').toString();
+        final grupo = (d['grupo'] ?? '').toString();
+        notificationId = idNotificacionAureAviso(
+          titulo,
+          texto,
+          grupo: grupo,
+        );
         critico = d['prioridad'] == 'critica';
       case 'aure_permiso_solicitado':
         titulo = 'Auré necesita tu permiso';
@@ -287,7 +302,7 @@ class _Vigia {
     }
     try {
       await _notis.show(
-        id: _notiId++,
+        id: notificationId ?? _notiId++,
         title: titulo,
         body: texto,
         notificationDetails: NotificationDetails(
