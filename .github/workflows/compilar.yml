@@ -85,11 +85,21 @@ jobs:
         if: github.ref == 'refs/heads/feat/asistente-instalacion-fase1'
         shell: bash
         run: |
+          set -euo pipefail
           apk=build/app/outputs/flutter-apk/app-release.apk
-          package=$(apkanalyzer manifest application-id "$apk")
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk"
+          mapfile -t aapt_candidates < <(printf '%s\n' "$sdk"/build-tools/*/aapt | sort -V)
+          mapfile -t signer_candidates < <(printf '%s\n' "$sdk"/build-tools/*/apksigner | sort -V)
+          aapt_bin="${aapt_candidates[-1]}"
+          signer_bin="${signer_candidates[-1]}"
+          test -x "$aapt_bin"
+          test -x "$signer_bin"
+          badging="$($aapt_bin dump badging "$apk")"
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")
           test "$package" = com.haspeer.aure.installerpreview
-          apkanalyzer manifest print "$apk" | grep -q 'Auré Installer Preview'
-          apksigner verify --print-certs "$apk" | tee PREVIEW-SIGNER.txt
+          grep -Fq "application-label:'Auré Installer Preview'" <<<"$badging"
+          "$signer_bin" verify --print-certs "$apk" | tee PREVIEW-SIGNER.txt
           grep -q 'Aure Installer Preview' PREVIEW-SIGNER.txt
           sha256sum "$apk" > PREVIEW-SHA256SUMS.txt
           printf 'commit=%s\nrun=%s\nref=%s\nflutter=%s\npackage=%s\nupdates=disabled\n' \
