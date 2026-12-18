@@ -21,12 +21,36 @@ def replace_once(text, pattern, replacement, description):
 
 def main():
     manifest = MANIFEST.read_text(encoding="utf-8")
+    if "xmlns:tools=" not in manifest:
+        manifest = replace_once(
+            manifest,
+            r'(<manifest\s+xmlns:android="http://schemas\.android\.com/apk/res/android")',
+            r'\1\n    xmlns:tools="http://schemas.android.com/tools"',
+            "tools namespace",
+        )
     manifest = replace_once(manifest, r'android:label="[^"]*"',
                             'android:label="Auré Installer Preview"', "app label")
     # The preview cannot request package installation or expose the OTA provider.
-    manifest = re.sub(r'\s*<uses-permission android:name="android\.permission\.REQUEST_INSTALL_PACKAGES"\s*/>', '', manifest)
+    manifest = re.sub(
+        r'\s*<uses-permission\b[^>]*android:name="android\.permission\.(?:REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES)"[^>]*/>',
+        '',
+        manifest,
+    )
     manifest = re.sub(r'\s*<provider\s+android:name="sk\.fourq\.otaupdate\.OtaUpdateFileProvider".*?</provider>', '', manifest, flags=re.S)
     manifest = re.sub(r'\s*<receiver android:name="sk\.fourq\.otaupdate\.InstallResultReceiver".*?</receiver>', '', manifest, flags=re.S)
+    manifest = replace_once(
+        manifest,
+        r'android:usesCleartextTraffic="[^"]*"',
+        'android:usesCleartextTraffic="false"',
+        "cleartext policy",
+    )
+    # Dependencies may re-introduce OTA permissions during manifest merge. Explicit
+    # removal rules make the final preview APK fail closed.
+    removal_rules = (
+        '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />\n'
+        '    <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:node="remove" />\n'
+    )
+    manifest = replace_once(manifest, r'(<manifest[^>]*>\s*)', r'\1' + removal_rules, "permission removal rules")
     MANIFEST.write_text(manifest, encoding="utf-8")
 
     path = GRADLE_KTS if GRADLE_KTS.exists() else GRADLE
@@ -40,10 +64,12 @@ def main():
     path.write_text(gradle, encoding="utf-8")
 
     final_manifest = MANIFEST.read_text(encoding="utf-8")
-    forbidden = ("REQUEST_INSTALL_PACKAGES", "OtaUpdateFileProvider",
+    forbidden = ("OtaUpdateFileProvider",
                  "InstallResultReceiver")
     if "Auré Installer Preview" not in final_manifest or \
        any(value in final_manifest for value in forbidden) or \
+       'android:usesCleartextTraffic="false"' not in final_manifest or \
+       final_manifest.count('tools:node="remove"') < 2 or \
        "com.haspeer.aure.installerpreview" not in path.read_text(encoding="utf-8"):
         raise SystemExit("preview identity verification failed")
     print("preview identity isolated: com.haspeer.aure.installerpreview")

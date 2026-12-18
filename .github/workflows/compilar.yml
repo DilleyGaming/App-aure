@@ -96,9 +96,13 @@ jobs:
           test -x "$aapt_bin"
           test -x "$signer_bin"
           badging="$($aapt_bin dump badging "$apk")"
+          permissions="$($aapt_bin dump permissions "$apk")"
+          manifest_tree="$($aapt_bin dump xmltree "$apk" AndroidManifest.xml)"
           package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")
           test "$package" = com.haspeer.aure.installerpreview
           grep -Fq "application-label:'Auré Installer Preview'" <<<"$badging"
+          ! grep -Eq 'REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES' <<<"$permissions"
+          grep -Eq 'usesCleartextTraffic.*=0x0' <<<"$manifest_tree"
           "$signer_bin" verify --print-certs "$apk" | tee PREVIEW-SIGNER.txt
           grep -q 'Aure Installer Preview' PREVIEW-SIGNER.txt
           sha256sum "$apk" > PREVIEW-SHA256SUMS.txt
@@ -129,7 +133,7 @@ jobs:
           rama=apk-pruebas-asistente-instalacion-fase1
           mkdir -p /tmp/apk-prueba
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/apk-prueba/Aure-instalacion-fase1.apk
-          cp PREVIEW-SHA256SUMS.txt /tmp/apk-prueba/SHA256SUMS.txt
+          (cd /tmp/apk-prueba && sha256sum Aure-instalacion-fase1.apk > SHA256SUMS.txt)
           cp PREVIEW-PROVENANCE.txt /tmp/apk-prueba/ORIGEN.txt
           cp PREVIEW-SIGNER.txt /tmp/apk-prueba/FIRMA-PREVIEW.txt
           cd /tmp/apk-prueba
