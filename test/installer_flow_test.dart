@@ -9,42 +9,86 @@ import 'package:flutter_application_1/installer/installer_models.dart';
 
 class WidgetGateway implements InstallGateway {
   @override
+  Future<String> bootstrap({
+    required String boxId,
+    required String claimCode,
+    required String identity,
+    required String pin,
+  }) async =>
+      'scoped-session';
+
+  @override
   Future<InstallSession> status() async => throw UnimplementedError();
+
   @override
-  Future<void> saveProgress(InstallSession session) async {}
+  Future<InstallSession> saveProgress(
+          InstallSession session, InstallConfirmation confirm) async =>
+      session;
+
   @override
-  Future<List<InstallDevice>> discover({required String protocol}) async => [];
+  Future<List<InstallDevice>> discover({
+    required String protocol,
+    required InstallConfirmation confirm,
+  }) async =>
+      [];
+
   @override
-  Future<void> identify(String entityId) async {}
+  Future<void> identify(String entityId, InstallConfirmation confirm) async {}
+
   @override
-  Future<void> saveSettings(Map<String, dynamic> settings) async {}
+  Future<void> saveSettings(
+    Map<String, dynamic> settings,
+    InstallConfirmation confirm, {
+    String kind = 'settings',
+  }) async {}
+
   @override
-  Future<InstallCheck> check() async => const InstallCheck(
-      freshBackup: true, automaticBackups: true, alarmTested: false);
+  Future<InstallCheck> check(InstallConfirmation confirm) async =>
+      const InstallCheck(
+        freshBackup: true,
+        backupVerified: true,
+        automaticBackups: true,
+      );
+
   @override
-  Future<String> createBackup() async => 'backup';
+  Future<String> createBackup(InstallConfirmation confirm) async => 'backup';
+
   @override
-  Future<String> handover({required bool supportAllowed}) async => 'owner';
+  Future<String> handover({required InstallConfirmation confirm}) async =>
+      'owner';
 }
 
 void main() {
   testWidgets('P12 muestra cinco bloqueos y alarma informativa',
       (tester) async {
     final controller = InstallerController(
-        store: MemoryInstallSessionStore(), gateway: WidgetGateway())
+      store: MemoryInstallSessionStore(),
+      gateway: WidgetGateway(),
+    )
       ..session = const InstallSession(
-          id: 'box_123', baseUrl: 'https://casa.test', step: InstallStep.check)
+        id: 'box_123',
+        baseUrl: 'https://casa.test',
+        step: InstallStep.check,
+      )
       ..finalCheck = const InstallCheck(
-          freshBackup: true, automaticBackups: true, alarmTested: false);
+        freshBackup: true,
+        backupVerified: true,
+        automaticBackups: true,
+        alarmConfigured: false,
+        alarmMessage: 'Informativo',
+      );
     final home = HaHome(['https://casa.test'], 'token');
     await tester.pumpWidget(
-        MaterialApp(home: InstallerWizard(home: home, controller: controller)));
+      MaterialApp(home: InstallerWizard(home: home, controller: controller)),
+    );
+
     expect(find.text('Aparatos sin respuesta'), findsOneWidget);
     expect(find.text('Aparatos sin estancia'), findsOneWidget);
     expect(find.text('Micrófonos sin estancia'), findsOneWidget);
     expect(find.text('Bucles activos'), findsOneWidget);
     expect(find.text('Copia reciente y copias automáticas'), findsOneWidget);
     expect(find.text('Informativo'), findsOneWidget);
+
     home.dispose();
     controller.dispose();
   });

@@ -3,34 +3,75 @@ enum InstallStep { connect, home, rooms, devices, voice, check, handover }
 enum HomeKind { apartment, house, villa }
 
 enum InstallBlocker {
-  unavailableDevices,
-  unassignedDevices,
-  unassignedMicrophones,
+  unresponsive,
+  unassigned,
+  micsUnassigned,
   activeLoops,
-  freshBackup
+  backupFailure,
 }
 
 class BoxQrPayload {
-  const BoxQrPayload(
-      {required this.baseUrl, required this.boxId, required this.claimCode});
+  const BoxQrPayload({
+    required this.baseUrl,
+    required this.boxId,
+    required this.claimCode,
+  });
+
   final Uri baseUrl;
   final String boxId;
   final String claimCode;
 }
 
+class PreparedInstallOperation {
+  const PreparedInstallOperation({
+    required this.id,
+    required this.confirmationToken,
+    required this.summary,
+    required this.message,
+  });
+
+  final String id;
+  final String confirmationToken;
+  final String summary;
+  final String message;
+
+  factory PreparedInstallOperation.fromJson(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? '';
+    final token = json['confirmation_token']?.toString() ?? '';
+    final message = json['message']?.toString() ?? '';
+    if (id.isEmpty || token.isEmpty || message.isEmpty) {
+      throw const FormatException('invalid prepared operation');
+    }
+    return PreparedInstallOperation(
+      id: id,
+      confirmationToken: token,
+      summary: json['summary']?.toString() ?? message,
+      message: message,
+    );
+  }
+}
+
 class InstallRoom {
-  const InstallRoom(
-      {required this.name, this.aliases = const [], this.applied = false});
+  const InstallRoom({
+    required this.name,
+    this.aliases = const [],
+    this.applied = false,
+  });
+
   final String name;
   final List<String> aliases;
   final bool applied;
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'aliases': aliases, 'applied': applied};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'aliases': aliases,
+        'applied': applied,
+      };
+
   factory InstallRoom.fromJson(Map<String, dynamic> json) => InstallRoom(
         name: json['name']?.toString() ?? '',
         aliases: (json['aliases'] as List? ?? const [])
-            .map((e) => e.toString())
+            .map((value) => value.toString())
             .toList(),
         applied: json['applied'] == true,
       );
@@ -47,6 +88,7 @@ class InstallDevice {
     this.kind,
     this.applied = false,
   });
+
   final String id;
   final String name;
   final String protocol;
@@ -56,12 +98,13 @@ class InstallDevice {
   final String? kind;
   final bool applied;
 
-  InstallDevice copyWith(
-          {String? name,
-          String? room,
-          List<String>? aliases,
-          String? kind,
-          bool? applied}) =>
+  InstallDevice copyWith({
+    String? name,
+    String? room,
+    List<String>? aliases,
+    String? kind,
+    bool? applied,
+  }) =>
       InstallDevice(
         id: id,
         name: name ?? this.name,
@@ -79,7 +122,7 @@ class InstallDevice {
         protocol: json['protocol']?.toString() ?? 'unknown',
         room: json['room']?.toString(),
         aliases: (json['aliases'] as List? ?? const [])
-            .map((e) => e.toString())
+            .map((value) => value.toString())
             .toList(),
         available: json['available'] != false,
         kind: json['kind']?.toString(),
@@ -89,48 +132,61 @@ class InstallDevice {
 
 class InstallCheck {
   const InstallCheck({
-    this.unavailableDevices = 0,
-    this.unassignedDevices = 0,
-    this.unassignedMicrophones = 0,
+    this.unresponsive = 0,
+    this.unassigned = 0,
+    this.micsUnassigned = 0,
     this.activeLoops = 0,
     this.freshBackup = false,
-    this.alarmTested = false,
+    this.backupVerified = false,
     this.automaticBackups = false,
+    this.alarmConfigured = false,
+    this.alarmMessage = 'No configurada todavía',
   });
-  final int unavailableDevices;
-  final int unassignedDevices;
-  final int unassignedMicrophones;
+
+  final int unresponsive;
+  final int unassigned;
+  final int micsUnassigned;
   final int activeLoops;
   final bool freshBackup;
-  final bool alarmTested;
+  final bool backupVerified;
   final bool automaticBackups;
+  final bool alarmConfigured;
+  final String alarmMessage;
 
-  /// Exactly five delivery blockers. Alarm is deliberately informational in Phase 1.
   Set<InstallBlocker> get blockers => {
-        if (unavailableDevices > 0) InstallBlocker.unavailableDevices,
-        if (unassignedDevices > 0) InstallBlocker.unassignedDevices,
-        if (unassignedMicrophones > 0) InstallBlocker.unassignedMicrophones,
+        if (unresponsive > 0) InstallBlocker.unresponsive,
+        if (unassigned > 0) InstallBlocker.unassigned,
+        if (micsUnassigned > 0) InstallBlocker.micsUnassigned,
         if (activeLoops > 0) InstallBlocker.activeLoops,
-        if (!freshBackup || !automaticBackups) InstallBlocker.freshBackup,
+        if (!freshBackup || !backupVerified || !automaticBackups)
+          InstallBlocker.backupFailure,
       };
+
   bool get canHandover => blockers.isEmpty;
 
-  factory InstallCheck.fromJson(Map<String, dynamic> json) => InstallCheck(
-        unavailableDevices: (json['unavailable_devices'] as num?)?.toInt() ?? 0,
-        unassignedDevices: (json['unassigned_devices'] as num?)?.toInt() ?? 0,
-        unassignedMicrophones:
-            (json['unassigned_microphones'] as num?)?.toInt() ?? 0,
-        activeLoops: (json['active_loops'] as num?)?.toInt() ?? 0,
-        freshBackup: json['fresh_backup'] == true,
-        alarmTested: json['alarm_tested'] == true,
-        automaticBackups: json['automatic_backups'] == true,
-      );
+  factory InstallCheck.fromJson(Map<String, dynamic> json) {
+    final alarm = json['alarm'] is Map
+        ? Map<String, dynamic>.from(json['alarm'] as Map)
+        : <String, dynamic>{};
+    return InstallCheck(
+      unresponsive: (json['unresponsive'] as num?)?.toInt() ?? 0,
+      unassigned: (json['unassigned'] as num?)?.toInt() ?? 0,
+      micsUnassigned: (json['mics_unassigned'] as num?)?.toInt() ?? 0,
+      activeLoops: (json['active_loops'] as num?)?.toInt() ?? 0,
+      freshBackup: json['fresh_backup'] == true,
+      backupVerified: json['backup_verified'] == true,
+      automaticBackups: json['automatic_backups'] == true,
+      alarmConfigured: alarm['configured'] == true,
+      alarmMessage: alarm['message']?.toString() ?? 'No configurada todavía',
+    );
+  }
 }
 
 class InstallSession {
   const InstallSession({
     required this.id,
     required this.baseUrl,
+    this.revision = 0,
     this.step = InstallStep.connect,
     this.completed = const {},
     this.pending = const {},
@@ -142,8 +198,10 @@ class InstallSession {
     this.rooms = const [],
     this.updatedAt,
   });
+
   final String id;
   final String baseUrl;
+  final int revision;
   final InstallStep step;
   final Set<InstallStep> completed;
   final Set<InstallStep> pending;
@@ -155,20 +213,23 @@ class InstallSession {
   final List<InstallRoom> rooms;
   final DateTime? updatedAt;
 
-  InstallSession copyWith(
-          {InstallStep? step,
-          Set<InstallStep>? completed,
-          Set<InstallStep>? pending,
-          String? homeName,
-          String? country,
-          String? language,
-          HomeKind? kind,
-          String? location,
-          List<InstallRoom>? rooms,
-          DateTime? updatedAt}) =>
+  InstallSession copyWith({
+    int? revision,
+    InstallStep? step,
+    Set<InstallStep>? completed,
+    Set<InstallStep>? pending,
+    String? homeName,
+    String? country,
+    String? language,
+    HomeKind? kind,
+    String? location,
+    List<InstallRoom>? rooms,
+    DateTime? updatedAt,
+  }) =>
       InstallSession(
         id: id,
         baseUrl: baseUrl,
+        revision: revision ?? this.revision,
         step: step ?? this.step,
         completed: completed ?? this.completed,
         pending: pending ?? this.pending,
@@ -181,30 +242,40 @@ class InstallSession {
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toProgressDocument() => {
         'id': id,
         'base_url': baseUrl,
         'step': step.name,
-        'completed': completed.map((e) => e.name).toList(),
-        'pending': pending.map((e) => e.name).toList(),
+        'completed': completed.map((value) => value.name).toList(),
+        'pending': pending.map((value) => value.name).toList(),
         'home_name': homeName,
         'country': country,
         'language': language,
         'kind': kind.name,
         'location': location,
-        'rooms': rooms.map((e) => e.toJson()).toList(),
-        'updated_at': (updatedAt ?? DateTime.now().toUtc()).toIso8601String(),
+        'rooms': rooms.map((value) => value.toJson()).toList(),
+      };
+
+  /// Local persistence uses the same top-level shape returned by server status.
+  Map<String, dynamic> toJson() => {
+        ...toProgressDocument(),
+        'revision': revision,
+        if (updatedAt != null)
+          'updated_at': updatedAt!.millisecondsSinceEpoch / 1000,
       };
 
   factory InstallSession.fromJson(Map<String, dynamic> json) {
     T enumValue<T extends Enum>(List<T> values, dynamic raw, T fallback) =>
-        values.where((e) => e.name == raw).firstOrNull ?? fallback;
+        values.where((value) => value.name == raw).firstOrNull ?? fallback;
     Set<InstallStep> steps(dynamic raw) => (raw as List? ?? const [])
-        .map((e) => enumValue(InstallStep.values, e, InstallStep.connect))
+        .map((value) =>
+            enumValue(InstallStep.values, value, InstallStep.connect))
         .toSet();
+
     return InstallSession(
       id: json['id']?.toString() ?? '',
       baseUrl: json['base_url']?.toString() ?? '',
+      revision: (json['revision'] as num?)?.toInt() ?? 0,
       step: enumValue(InstallStep.values, json['step'], InstallStep.connect),
       completed: steps(json['completed']),
       pending: steps(json['pending']),
@@ -215,11 +286,20 @@ class InstallSession {
       location: json['location']?.toString() ?? '',
       rooms: (json['rooms'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => InstallRoom.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+              (value) => InstallRoom.fromJson(Map<String, dynamic>.from(value)))
           .toList(),
-      updatedAt: DateTime.tryParse(json['updated_at']?.toString() ?? ''),
+      updatedAt: _serverTime(json['updated_at']),
     );
   }
+}
+
+DateTime? _serverTime(dynamic value) {
+  if (value is num) {
+    return DateTime.fromMillisecondsSinceEpoch((value * 1000).round(),
+        isUtc: true);
+  }
+  return DateTime.tryParse(value?.toString() ?? '')?.toUtc();
 }
 
 extension _FirstOrNull<T> on Iterable<T> {
