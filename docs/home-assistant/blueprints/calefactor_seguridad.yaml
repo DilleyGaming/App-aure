@@ -1,0 +1,51 @@
+blueprint:
+  name: "Auré · Calefactor: apagado de seguridad"
+  description: >-
+    Si un enchufe marcado como calefactor (o cualquier aparato que no deba
+    quedarse encendido) lleva demasiadas horas seguidas encendido, lo apaga y
+    avisa. Plantilla del asistente de instalación de Auré.
+  domain: automation
+  author: Auré
+  input:
+    enchufes:
+      name: Enchufes de calefactores
+      selector:
+        entity:
+          domain: switch
+          multiple: true
+    horas:
+      name: Horas máximas encendido
+      default: 2
+      selector:
+        number:
+          min: 0.5
+          max: 12
+          step: 0.5
+          unit_of_measurement: h
+
+variables:
+  horas: !input horas
+
+triggers:
+  - trigger: state
+    entity_id: !input enchufes
+    to: "on"
+    for:
+      hours: !input horas
+
+actions:
+  - action: switch.turn_off
+    target:
+      entity_id: "{{ trigger.entity_id }}"
+  - action: script.aure_avisar
+    data:
+      titulo: "Calefactor apagado"
+      texto: >-
+        {{ trigger.to_state.name }} llevaba {{ horas | float | round(1) | string | replace('.0','') }}
+        horas encendido y lo he apagado por seguridad. Si lo necesitas, vuelve a encenderlo.
+      prioridad: alta
+      grupo: seguridad
+    continue_on_error: true
+
+mode: parallel
+max: 10

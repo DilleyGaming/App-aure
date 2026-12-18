@@ -1,0 +1,288 @@
+blueprint:
+  name: "Auré · Luz al sentarse"
+  description: >-
+    Con un sensor de presencia por zonas (por ejemplo Aqara FP2): en el horario
+    indicado, al sentarse en la zona con poca luz, enciende la luz (nivel de
+    tarde y, a partir de la hora de noche, más tenue y cálida). Al levantarse,
+    la apaga (salvo chimenea o fiesta, o si el sensor pierde la zona pero sigue
+    viendo a alguien en la sala sin que nadie se haya ido a otra zona). Si la
+    sala entera se queda vacía, apaga también chimenea o fiesta. A la hora de
+    noche, si está en blanco, baja sola. Plantilla del asistente de instalación
+    de Auré.
+  domain: automation
+  author: Auré
+  input:
+    zona:
+      name: Zona (por ejemplo, el sofá)
+      selector:
+        entity:
+          domain: binary_sensor
+    presencia_sala:
+      name: Presencia de toda la sala
+      selector:
+        entity:
+          domain: binary_sensor
+    otras_zonas:
+      name: Otras zonas de la sala
+      description: Si alguien pasa a una de estas, se entiende que se ha levantado.
+      default: []
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    luz:
+      name: Luz
+      selector:
+        entity:
+          domain: light
+    marca:
+      name: Marca "encendida por el sensor"
+      selector:
+        entity:
+          domain: input_boolean
+    sensor_luz:
+      name: Sensor de luz ambiente (opcional)
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    umbral_lux:
+      name: Umbral de oscuridad
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 1000
+          unit_of_measurement: lx
+    desde:
+      name: Se enciende sola desde
+      default: "20:00:00"
+      selector:
+        time: {}
+    hasta:
+      name: Hasta
+      default: "07:00:00"
+      selector:
+        time: {}
+    hora_noche:
+      name: Hora de noche (más tenue)
+      default: "21:45:00"
+      selector:
+        time: {}
+    brillo_dia:
+      name: Brillo de día
+      default: 80
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    brillo_tarde:
+      name: Brillo de tarde
+      default: 40
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    brillo_noche:
+      name: Brillo de noche
+      default: 10
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    kelvin_dia:
+      name: Tono de día
+      default: 4000
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+    kelvin_tarde:
+      name: Tono de tarde
+      default: 2400
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+    kelvin_noche:
+      name: Tono de noche
+      default: 2200
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+    segundos_levantarse:
+      name: Segundos fuera de la zona para apagar
+      default: 15
+      selector:
+        number: {min: 0, max: 600, unit_of_measurement: s}
+    segundos_sala_vacia:
+      name: Segundos con la sala vacía para apagarlo todo
+      default: 30
+      selector:
+        number: {min: 5, max: 1800, unit_of_measurement: s}
+
+variables:
+  luz: !input luz
+  presencia_sala: !input presencia_sala
+  otras_zonas: !input otras_zonas
+  sensor_luz: !input sensor_luz
+  umbral_lux: !input umbral_lux
+  desde: !input desde
+  hasta: !input hasta
+  hora_noche: !input hora_noche
+  brillo_dia: !input brillo_dia
+  brillo_tarde: !input brillo_tarde
+  brillo_noche: !input brillo_noche
+  kelvin_dia: !input kelvin_dia
+  kelvin_tarde: !input kelvin_tarde
+  kelvin_noche: !input kelvin_noche
+  tramo: >-
+    {% set m = now().hour * 60 + now().minute %}
+    {% set d = (desde[:2] | int) * 60 + (desde[3:5] | int) %}
+    {% set h = (hasta[:2] | int) * 60 + (hasta[3:5] | int) %}
+    {% set n = (hora_noche[:2] | int) * 60 + (hora_noche[3:5] | int) %}
+    {% set dia = (h <= m < d) if h < d else (m >= h or m < d) %}
+    {% set tarde = (d <= m < n) if n > d else (m >= d or m < n) %}
+    {{ 'dia' if dia else ('tarde' if tarde else 'noche') }}
+  sigue_alguien_sin_moverse: >-
+    {{ is_state(presencia_sala, 'on') and (otras_zonas if otras_zonas is list else [otras_zonas]) | select('is_state', 'on') | list | length == 0 }}
+  sin_ambiente: >-
+    {{ is_state('script.aure_luz_fuego', 'off') and is_state('script.aure_alternar_colores', 'off') }}
+
+triggers:
+  - trigger: state
+    entity_id: !input zona
+    to: "on"
+    id: sienta
+  - trigger: state
+    entity_id: !input zona
+    to: "off"
+    for:
+      seconds: !input segundos_levantarse
+    id: levanta
+  - trigger: state
+    entity_id: !input luz
+    to: "off"
+    id: apagada
+  - trigger: state
+    entity_id: !input presencia_sala
+    to: "off"
+    for:
+      seconds: !input segundos_sala_vacia
+    id: sala_vacia
+  - trigger: state
+    entity_id: !input luz
+    to: "on"
+    for:
+      minutes: 2
+    id: revisa
+  - trigger: state
+    entity_id:
+      - script.aure_luz_fuego
+      - script.aure_alternar_colores
+    to: "off"
+    for:
+      minutes: 2
+    id: revisa
+  - trigger: time
+    at: !input hora_noche
+    id: noche
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: sienta
+          - condition: state
+            entity_id: !input luz
+            state: "off"
+          - condition: template
+            value_template: "{{ not sensor_luz or states(sensor_luz) | float(0) < umbral_lux | float(30) }}"
+          - condition: time
+            after: !input desde
+            before: !input hasta
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input luz
+            data:
+              brightness_pct: "{{ {'dia': brillo_dia, 'tarde': brillo_tarde, 'noche': brillo_noche}[tramo] }}"
+              color_temp_kelvin: "{{ {'dia': kelvin_dia, 'tarde': kelvin_tarde, 'noche': kelvin_noche}[tramo] }}"
+              transition: 1
+          - action: input_boolean.turn_on
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: levanta
+          - condition: state
+            entity_id: !input luz
+            state: "on"
+          - condition: template
+            value_template: "{{ sin_ambiente and not sigue_alguien_sin_moverse }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: apagada
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: sala_vacia
+        sequence:
+          - action: script.turn_off
+            target:
+              entity_id:
+                - script.aure_luz_fuego
+                - script.aure_alternar_colores
+            continue_on_error: true
+          - delay:
+              milliseconds: 600
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: revisa
+          - condition: state
+            entity_id: !input luz
+            state: "on"
+          - condition: state
+            entity_id: !input zona
+            state: "off"
+            for:
+              seconds: !input segundos_levantarse
+          - condition: template
+            value_template: "{{ sin_ambiente and not sigue_alguien_sin_moverse }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: noche
+          - condition: state
+            entity_id: !input luz
+            state: "on"
+          - condition: template
+            value_template: "{{ state_attr(luz, 'color_mode') == 'color_temp' and sin_ambiente and is_state('script.aure_modo_cine', 'off') }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input luz
+            data:
+              brightness_pct: "{{ brillo_noche }}"
+              color_temp_kelvin: "{{ kelvin_noche }}"
+              transition: 60
+
+mode: queued
+max: 5

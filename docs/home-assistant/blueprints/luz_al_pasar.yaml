@@ -1,0 +1,181 @@
+blueprint:
+  name: "Auré · Luz al pasar"
+  description: >-
+    Al detectar a alguien, si está oscuro y la luz está apagada, la enciende
+    (más tenue de noche). La apaga cuando deja de detectar, solo si la encendió
+    el sensor. Tope de seguridad: si el sensor lleva demasiado rato detectando
+    seguido, apaga (suele ser una falsa detección). Plantilla del asistente de
+    instalación de Auré.
+  domain: automation
+  author: Auré
+  input:
+    sensor:
+      name: Sensor de presencia
+      selector:
+        entity:
+          domain: binary_sensor
+    luz:
+      name: Luz
+      selector:
+        entity:
+          domain: light
+    marca:
+      name: Marca "encendida por el sensor"
+      description: Un input_boolean propio de esta automatización.
+      selector:
+        entity:
+          domain: input_boolean
+    sensor_luz:
+      name: Sensor de luz (opcional)
+      description: Si dice "Bright" o pasa del umbral de lux, no enciende.
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    umbral_lux:
+      name: Umbral de oscuridad
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 1000
+          unit_of_measurement: lx
+    brillo_dia:
+      name: Brillo de día
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    brillo_noche:
+      name: Brillo de noche
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    noche_desde:
+      name: Noche desde
+      default: "23:00:00"
+      selector:
+        time: {}
+    noche_hasta:
+      name: Noche hasta
+      default: "07:00:00"
+      selector:
+        time: {}
+    segundos_apagado:
+      name: Segundos sin nadie antes de apagar
+      description: Se suman al tiempo propio del sensor.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 600
+          unit_of_measurement: s
+    minutos_tope:
+      name: Tope de detección seguida
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+
+variables:
+  luz: !input luz
+  sensor_luz: !input sensor_luz
+  umbral_lux: !input umbral_lux
+  brillo_dia: !input brillo_dia
+  brillo_noche: !input brillo_noche
+  noche_desde: !input noche_desde
+  noche_hasta: !input noche_hasta
+
+triggers:
+  - trigger: state
+    entity_id: !input sensor
+    to: "on"
+    id: entra
+  - trigger: state
+    entity_id: !input sensor
+    to: "off"
+    for:
+      seconds: !input segundos_apagado
+    id: sale
+  - trigger: state
+    entity_id: !input luz
+    to: "off"
+    id: apagada
+  - trigger: state
+    entity_id: !input sensor
+    to: "on"
+    for:
+      minutes: !input minutos_tope
+    id: tope
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: entra
+          - condition: state
+            entity_id: !input luz
+            state: "off"
+          - condition: template
+            value_template: >-
+              {% set s = states(sensor_luz) if sensor_luz else '' %}
+              {{ not sensor_luz or (s != 'Bright' and (s | float(0) < umbral_lux | float(30) if s | is_number else true)) }}
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input luz
+            data:
+              brightness_pct: >-
+                {% set m = now().hour * 60 + now().minute %}
+                {% set a = (noche_desde[:2] | int) * 60 + (noche_desde[3:5] | int) %}
+                {% set b = (noche_hasta[:2] | int) * 60 + (noche_hasta[3:5] | int) %}
+                {% set noche = (m >= a or m < b) if a > b else (a <= m < b) %}
+                {{ brillo_noche if noche else brillo_dia }}
+          - action: input_boolean.turn_on
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: sale
+          - condition: state
+            entity_id: !input marca
+            state: "on"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: apagada
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+      - conditions:
+          - condition: trigger
+            id: tope
+          - condition: state
+            entity_id: !input marca
+            state: "on"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input marca
+
+mode: queued
+max: 5

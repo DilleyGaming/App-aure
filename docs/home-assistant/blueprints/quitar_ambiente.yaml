@@ -1,0 +1,217 @@
+blueprint:
+  name: "Auré · Quitar fuego o colores al cambiar lo que se ve"
+  description: >-
+    Quita la luz de fuego si la tele se apaga, si se cambia a una app que no
+    sea YouTube o Spotify, o si en YouTube se pone otro vídeo que no sea de
+    chimenea (con música en Spotify el fuego sigue). Quita los colores de
+    fiesta si la tele sale de Spotify o se apaga. Después deja la luz en blanco
+    si hay alguien en la zona (o si no hay sensor de zona) y si no la apaga.
+    Al pasar de Spotify a una app de vídeo, pausa Spotify. Plantilla del
+    asistente de instalación de Auré.
+  domain: automation
+  author: Auré
+  input:
+    tele_mando:
+      name: Tele (mando)
+      selector:
+        entity:
+          domain: remote
+    tele_reproductor:
+      name: Tele (reproductor)
+      selector:
+        entity:
+          domain: media_player
+    luz:
+      name: Luz de ambiente
+      selector:
+        entity:
+          domain: light
+    zona:
+      name: Zona del sofá (opcional)
+      default: ""
+      selector:
+        entity:
+          domain: binary_sensor
+    hasta:
+      name: Fin de la noche (empieza el día)
+      default: "07:00:00"
+      selector:
+        time: {}
+    desde:
+      name: Empieza la tarde
+      default: "20:00:00"
+      selector:
+        time: {}
+    hora_noche:
+      name: Hora de noche
+      default: "21:45:00"
+      selector:
+        time: {}
+    brillo_dia:
+      name: Brillo de día
+      default: 80
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    brillo_tarde:
+      name: Brillo de tarde
+      default: 40
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    brillo_noche:
+      name: Brillo de noche
+      default: 10
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    kelvin_dia:
+      name: Tono de día
+      default: 4000
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+    kelvin_tarde:
+      name: Tono de tarde
+      default: 2400
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+    kelvin_noche:
+      name: Tono de noche
+      default: 2200
+      selector:
+        number: {min: 2000, max: 6500, step: 100, unit_of_measurement: K}
+
+variables:
+  tele_mando: !input tele_mando
+  tele_reproductor: !input tele_reproductor
+  luz: !input luz
+  zona: !input zona
+  desde: !input desde
+  hasta: !input hasta
+  hora_noche: !input hora_noche
+  brillo_dia: !input brillo_dia
+  brillo_tarde: !input brillo_tarde
+  brillo_noche: !input brillo_noche
+  kelvin_dia: !input kelvin_dia
+  kelvin_tarde: !input kelvin_tarde
+  kelvin_noche: !input kelvin_noche
+  tramo: >-
+    {% set m = now().hour * 60 + now().minute %}
+    {% set d = (desde[:2] | int) * 60 + (desde[3:5] | int) %}
+    {% set h = (hasta[:2] | int) * 60 + (hasta[3:5] | int) %}
+    {% set n = (hora_noche[:2] | int) * 60 + (hora_noche[3:5] | int) %}
+    {% set dia = (h <= m < d) if h < d else (m >= h or m < d) %}
+    {% set tarde = (d <= m < n) if n > d else (m >= d or m < n) %}
+    {{ 'dia' if dia else ('tarde' if tarde else 'noche') }}
+  alguien_en_zona: "{{ not zona or is_state(zona, 'on') }}"
+
+triggers:
+  - trigger: state
+    entity_id: script.aure_poner_en_tele
+    to: "on"
+    id: contenido
+  - trigger: state
+    entity_id: !input tele_mando
+    attribute: current_activity
+    for:
+      seconds: 3
+    id: app
+  - trigger: state
+    entity_id: !input tele_mando
+    to: "off"
+    id: tele_off
+  - trigger: state
+    entity_id: !input tele_reproductor
+    attribute: media_title
+    for:
+      seconds: 8
+    id: titulo
+
+actions:
+  - if:
+      - condition: state
+        entity_id: script.aure_luz_fuego
+        state: "on"
+      - condition: state
+        entity_id: script.aure_modo_chimenea
+        state: "off"
+      - condition: template
+        value_template: >-
+          {% set app = (state_attr(tele_mando, 'current_activity') or '') | lower %}
+          {% set tit = (state_attr(tele_reproductor, 'media_title') or '') | lower %}
+          {{ trigger.id == 'tele_off'
+             or (trigger.id == 'app' and not (app is search('youtube|spotify')))
+             or (trigger.id == 'titulo' and app is search('youtube') and not (tit is search('fireplace|chimenea|fire'))) }}
+      - condition: template
+        value_template: "{{ (now() - states.script.aure_luz_fuego.last_changed).total_seconds() > 10 }}"
+    then:
+      - action: script.turn_off
+        target:
+          entity_id: script.aure_luz_fuego
+      - delay:
+          milliseconds: 600
+      - if:
+          - condition: template
+            value_template: "{{ alguien_en_zona }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: !input luz
+            data:
+              brightness_pct: "{{ {'dia': brillo_dia, 'tarde': brillo_tarde, 'noche': brillo_noche}[tramo] }}"
+              color_temp_kelvin: "{{ {'dia': kelvin_dia, 'tarde': kelvin_tarde, 'noche': kelvin_noche}[tramo] }}"
+              transition: 2
+            continue_on_error: true
+        else:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+            continue_on_error: true
+  - if:
+      - condition: state
+        entity_id: script.aure_alternar_colores
+        state: "on"
+      - condition: state
+        entity_id: script.aure_modo_fiesta
+        state: "off"
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'tele_off'
+             or (trigger.id == 'app' and 'spotify' not in (state_attr(tele_mando, 'current_activity') or '') | lower) }}
+    then:
+      - action: script.turn_off
+        target:
+          entity_id: script.aure_alternar_colores
+      - delay:
+          milliseconds: 600
+      - if:
+          - condition: template
+            value_template: "{{ alguien_en_zona }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: !input luz
+            data:
+              brightness_pct: "{{ {'dia': brillo_dia, 'tarde': brillo_tarde, 'noche': brillo_noche}[tramo] }}"
+              color_temp_kelvin: "{{ {'dia': kelvin_dia, 'tarde': kelvin_tarde, 'noche': kelvin_noche}[tramo] }}"
+              transition: 2
+            continue_on_error: true
+        else:
+          - action: light.turn_off
+            target:
+              entity_id: !input luz
+            data:
+              transition: 2
+            continue_on_error: true
+  - if:
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'app'
+             and (trigger.from_state.attributes.current_activity or '') | lower is search('spotify')
+             and (trigger.to_state.attributes.current_activity or '') | lower is search('youtube|netflix|prime|disney|hbo|max|movistar|dazn|apple|atres|rtve|twitch') }}
+    then:
+      - event: aure_spotify_pausar
+        event_data:
+          motivo: app_video
+
+mode: restart
+max: 5
