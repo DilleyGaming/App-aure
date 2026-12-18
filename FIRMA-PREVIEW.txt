@@ -1,0 +1,4 @@
+V2 Signer: certificate DN: CN=Aure Installer Preview, O=Haspeer Preview, C=ES
+V2 Signer: certificate SHA-256 digest: 5a88ebeb22776a94f26e353b8c937fe5711dc6699edaa17f9227850bd2a90805
+V2 Signer: certificate SHA-1 digest: 89acb510409818dea5ffce855c123cda797cb279
+V2 Signer: certificate MD5 digest: f3dd22774170c0137628cc5dc37b2fbd
