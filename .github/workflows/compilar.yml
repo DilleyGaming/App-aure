@@ -144,6 +144,7 @@ jobs:
 
   windows:
     name: Windows (.exe)
+    if: github.ref != 'refs/heads/feat/asistente-instalacion-fase1'
     needs: android
     # local_auth_windows actual aún usa experimental/coroutine; VS 2022 es el runner compatible
     # hasta actualizar ese plugin sin romper la app publicada.
