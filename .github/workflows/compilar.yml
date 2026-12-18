@@ -101,8 +101,14 @@ jobs:
           package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")
           test "$package" = com.haspeer.aure.installerpreview
           grep -Fq "application-label:'Auré Installer Preview'" <<<"$badging"
-          ! grep -Eq 'REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES' <<<"$permissions"
-          grep -Eq 'usesCleartextTraffic.*=0x0' <<<"$manifest_tree"
+          if grep -Eq 'REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES' <<<"$permissions"; then
+            echo '::error title=Permisos peligrosos::El APK preview conserva permisos de instalación'
+            exit 1
+          fi
+          if ! grep -Eq 'usesCleartextTraffic.*0x0$' <<<"$manifest_tree"; then
+            echo '::error title=Tráfico claro::El APK preview no desactiva usesCleartextTraffic'
+            exit 1
+          fi
           "$signer_bin" verify --print-certs "$apk" | tee PREVIEW-SIGNER.txt
           grep -q 'Aure Installer Preview' PREVIEW-SIGNER.txt
           sha256sum "$apk" > PREVIEW-SHA256SUMS.txt
