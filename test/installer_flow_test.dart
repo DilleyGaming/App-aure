@@ -7,7 +7,7 @@ import 'package:flutter_application_1/installer/installer_controller.dart';
 import 'package:flutter_application_1/installer/installer_flow.dart';
 import 'package:flutter_application_1/installer/installer_models.dart';
 
-class WidgetGateway implements InstallGateway {
+class WidgetGateway extends InstallGateway {
   @override
   Future<String> bootstrap({
     required String boxId,
@@ -54,8 +54,13 @@ class WidgetGateway implements InstallGateway {
   Future<String> createBackup(InstallConfirmation confirm) async => 'backup';
 
   @override
-  Future<String> handover({required InstallConfirmation confirm}) async =>
-      'owner';
+  Future<OwnerInvitation> handover(
+          {required InstallConfirmation confirm, bool replace = false}) async =>
+      OwnerInvitation(
+          version: 1,
+          baseUrl: Uri.parse('https://casa.test'),
+          boxId: 'box_123',
+          token: 'owner');
 }
 
 void main() {
@@ -67,7 +72,6 @@ void main() {
     )
       ..session = const InstallSession(
         id: 'box_123',
-        baseUrl: 'https://casa.test',
         step: InstallStep.check,
       )
       ..finalCheck = const InstallCheck(

@@ -18,6 +18,10 @@ import 'widgets/hoja.dart';
 class Actualizar {
   Actualizar._();
 
+  /// Preview builds are compiled with this immutable flag and never contact or
+  /// install from the production update channel.
+  static const bool previewBuild =
+      bool.fromEnvironment('AURE_INSTALLER_PREVIEW', defaultValue: false);
   static const _direccion = 'https://raw.githubusercontent.com/DilleyGaming/App-aure/apk/version.json';
   static bool _avisado = false;
 
@@ -37,6 +41,7 @@ class Actualizar {
   /// Comprueba si hay versión nueva y, si la hay, enseña el aviso (una vez por sesión).
   /// [forzar]: desde Ajustes, aunque ya se haya avisado. Devuelve 'nueva', 'ultima' o 'error'.
   static Future<String> comprobar(BuildContext context, {bool forzar = false}) async {
+    if (previewBuild) return 'ultima';
     if (_avisado && !forzar) return 'nueva';
     try {
       if (!Platform.isAndroid) return 'ultima';

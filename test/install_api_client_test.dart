@@ -10,7 +10,7 @@ void main() {
   test('bootstrap usa ruta y JSON canónicos sin bearer', () async {
     late http.Request request;
     final client = InstallApiClient(
-      baseUrl: () => 'http://192.168.1.20',
+      baseUrl: () => 'https://192.168.1.20',
       accessToken: () => 'must-not-be-sent',
       httpClient: MockClient((value) async {
         request = value;
@@ -97,7 +97,21 @@ void main() {
       baseUrl: () => 'https://casa.test',
       accessToken: () => 'scoped-session',
       httpClient: MockClient((request) async {
-        bodies.add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
+        if (request.body.isNotEmpty) {
+          bodies
+              .add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
+        }
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'id': 'box_123',
+              'revision': 8,
+              'updated_at': 1700000000.5,
+              'step': 'rooms',
+            }),
+            200,
+          );
+        }
         if (bodies.length == 1) {
           return http.Response(
             jsonEncode({
@@ -109,9 +123,20 @@ void main() {
             201,
           );
         }
+        if (bodies.length == 2) {
+          return http.Response(
+            jsonEncode({
+              'result': {'revision': 8, 'updated_at': 1700000000.5},
+            }),
+            200,
+          );
+        }
         return http.Response(
           jsonEncode({
-            'result': {'revision': 8, 'updated_at': 1700000000.5},
+            'id': 'box_123',
+            'revision': 8,
+            'updated_at': 1700000000.5,
+            'step': 'rooms',
           }),
           200,
         );
@@ -121,7 +146,6 @@ void main() {
     final saved = await client.saveProgress(
       const InstallSession(
         id: 'box_123',
-        baseUrl: 'https://casa.test',
         revision: 7,
         step: InstallStep.rooms,
       ),
@@ -159,7 +183,7 @@ void main() {
     final status = await client.status();
 
     expect(request.method, 'GET');
-    expect(request.url.path, '/prefix/api/aure/v1/install/status');
+    expect(request.url.path, '/api/aure/v1/install/status');
     expect(status.revision, 12);
     expect(status.updatedAt,
         DateTime.fromMillisecondsSinceEpoch(1700000001000, isUtc: true));
@@ -185,14 +209,22 @@ void main() {
         }
         return http.Response(
           jsonEncode({
-            'result': {'owner_invitation': 'owner-one-use'}
+            'result': {
+              'owner_invitation': {
+                'version': 1,
+                'base_url': 'https://aure.local',
+                'box_id': 'box_123',
+                'token': 'owner-one-use',
+              }
+            }
           }),
           200,
         );
       }),
     );
 
-    expect(await client.handover(confirm: (_) async => true), 'owner-one-use');
+    final invitation = await client.handover(confirm: (_) async => true);
+    expect(invitation.token, 'owner-one-use');
     expect((bodies.first['payload'] as Map)['support_allowed'], isFalse);
   });
 

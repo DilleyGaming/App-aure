@@ -32,7 +32,9 @@ class _InstallerLandingState extends State<InstallerLanding> {
       store: store,
       gateway: InstallApiClient(
           baseUrl: () => widget.home.baseUrl,
-          accessToken: () => installerToken),
+          accessToken: () => installerToken,
+          fingerprint:
+              '0000000000000000000000000000000000000000000000000000000000000000'),
     );
     _loadSession();
   }
@@ -40,15 +42,20 @@ class _InstallerLandingState extends State<InstallerLanding> {
   Future<void> _loadSession() async {
     try {
       final local = await store.read();
+      final connection = await store.readConnection();
       final token = await store.readToken();
-      if (local == null || token == null || token.isEmpty) {
+      if (local == null ||
+          connection == null ||
+          token == null ||
+          token.isEmpty) {
         if (local != null || token != null) await store.clear();
         return;
       }
       installerToken = token;
       controller.gateway = InstallApiClient(
-        baseUrl: () => local.baseUrl,
+        baseUrl: () => connection.baseUrl,
         accessToken: () => installerToken,
+        fingerprint: connection.fingerprint,
       );
       await controller.resume();
     } finally {
@@ -239,30 +246,38 @@ class _ConnectStepState extends State<_ConnectStep> {
         title: t('install.p1'),
         onSkip: () => widget.controller.skip(InstallStep.connect,
             (operation) => _confirmOperation(context, operation)),
-        onNext:
-            payload == null || identity.text.trim().isEmpty || pin.text.isEmpty
-                ? null
-                : () async {
-                    var sessionToken = '';
-                    final client = InstallApiClient(
-                        baseUrl: () => payload!.baseUrl.toString(),
-                        accessToken: () => sessionToken);
-                    sessionToken = await client.bootstrap(
-                        boxId: payload!.boxId,
-                        claimCode: payload!.claimCode,
-                        identity: identity.text.trim(),
-                        pin: pin.text);
-                    widget.controller.gateway = client;
-                    await widget.controller.start(
-                        id: payload!.boxId,
-                        baseUrl: payload!.baseUrl,
-                        token: sessionToken);
-                    payload = null; // Claim code is intentionally discarded.
-                    pin.clear();
-                    if (!mounted) return;
-                    await widget.controller.complete(InstallStep.connect,
-                        (operation) => _confirmOperation(context, operation));
-                  },
+        onNext: payload == null ||
+                identity.text.trim().isEmpty ||
+                pin.text.isEmpty
+            ? null
+            : () async {
+                var sessionToken = '';
+                final client = InstallApiClient(
+                    baseUrl: () => payload!.baseUrl.toString(),
+                    accessToken: () => sessionToken,
+                    fingerprint: payload!.fingerprint);
+                sessionToken = await client.bootstrap(
+                    boxId: payload!.boxId,
+                    claimCode: payload!.claimCode,
+                    identity: identity.text.trim(),
+                    pin: pin.text);
+                widget.controller.gateway = client;
+                await widget.controller.start(
+                    id: payload!.boxId,
+                    baseUrl: payload!.baseUrl,
+                    fingerprint: payload!.fingerprint,
+                    token: sessionToken);
+                pin.clear();
+                if (!mounted) return;
+                if (widget.controller.session?.diagnostics.requiredOk != true) {
+                  setState(() => error =
+                      'Corrige los diagnósticos obligatorios indicados por la caja.');
+                  return;
+                }
+                payload = null; // Claim code is intentionally discarded.
+                await widget.controller.complete(InstallStep.connect,
+                    (operation) => _confirmOperation(context, operation));
+              },
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(t('install.p1Help')),
@@ -295,8 +310,29 @@ class _ConnectStepState extends State<_ConnectStep> {
               onChanged: (_) => setState(() {})),
           const SizedBox(height: 12),
           Text(t('install.p1Checks'), style: sans(13, color: AureColors.gris)),
+          if (widget.controller.session != null) ...[
+            _diagnostic(
+                'Plantilla',
+                widget.controller.session!.diagnostics.templateOk,
+                widget.controller.session!.diagnostics.templateVersion),
+            _diagnostic('Internet',
+                widget.controller.session!.diagnostics.internetOk, ''),
+            _diagnostic(
+                'Reloj', widget.controller.session!.diagnostics.clockOk, ''),
+            _diagnostic(
+                'Zona horaria',
+                widget.controller.session!.diagnostics.timezoneOk,
+                widget.controller.session!.diagnostics.timezone),
+          ],
         ]),
       );
+
+  Widget _diagnostic(String label, bool ok, String detail) => ListTile(
+      dense: true,
+      leading: Icon(ok ? Icons.check_circle : Icons.error_outline,
+          color: ok ? Colors.green : Colors.redAccent),
+      title: Text(label),
+      subtitle: detail.isEmpty ? null : Text(detail));
 }
 
 class _HomeStep extends StatefulWidget {
@@ -436,10 +472,46 @@ class _RoomsStepState extends State<_RoomsStep> {
           () => rooms.add(InstallRoom(name: value, aliases: _aliases(value))));
   }
 
+  Future<void> edit(int index) async {
+    final current = rooms[index];
+    final name = TextEditingController(text: current.name);
+    final aliases = TextEditingController(text: current.aliases.join(', '));
+    final save = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+              title: const Text('Editar estancia'),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'Nombre')),
+                TextField(
+                    controller: aliases,
+                    decoration: const InputDecoration(labelText: 'Alias')),
+              ]),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(t('comun.cancelar'))),
+                FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(t('comun.guardar'))),
+              ],
+            ));
+    if (save == true && name.text.trim().isNotEmpty) {
+      setState(() => rooms[index] = InstallRoom(
+          id: current.id,
+          name: normalizeInstallText(name.text),
+          aliases: normalizeAliases(aliases.text.split(',')),
+          applied: current.applied));
+    }
+    name.dispose();
+    aliases.dispose();
+  }
+
   Future<void> apply() async {
     final applied = rooms
-        .map((room) =>
-            InstallRoom(name: room.name, aliases: room.aliases, applied: true))
+        .map((room) => InstallRoom(
+            id: room.id, name: room.name, aliases: room.aliases, applied: true))
         .toList();
     await widget.controller.setRooms(
         applied, (operation) => _confirmOperation(context, operation));
@@ -462,13 +534,12 @@ class _RoomsStepState extends State<_RoomsStep> {
           ListTile(
               title: Text(rooms[i].name),
               subtitle: Text(rooms[i].aliases.join(' · ')),
+              onTap: () => edit(i),
               leading: Icon(
                   rooms[i].applied ? Icons.check_circle : Icons.room_outlined),
               trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: rooms[i].applied
-                      ? null
-                      : () => setState(() => rooms.removeAt(i)))),
+                  onPressed: () => setState(() => rooms.removeAt(i)))),
         OutlinedButton.icon(
             onPressed: add,
             icon: const Icon(Icons.add),
@@ -608,27 +679,59 @@ class _VoiceStep extends StatelessWidget {
   final HaHome home;
   final InstallerController controller;
   @override
-  Widget build(BuildContext context) => _StepFrame(
-      title: t('install.p10'),
-      onBack: () => controller.goTo(InstallStep.devices,
-          (operation) => _confirmOperation(context, operation)),
-      onSkip: () => controller.skip(InstallStep.voice,
-          (operation) => _confirmOperation(context, operation)),
-      onNext: () => controller.complete(InstallStep.voice,
-          (operation) => _confirmOperation(context, operation)),
-      child: Column(children: [
-        for (final area in home.areas)
-          Card(
-              child: ListTile(
-                  title: Text(area.name),
-                  subtitle: Text(
-                      '${home.satelitesEn(area.id).length} ${t('inst.micros')}'),
-                  trailing: OutlinedButton.icon(
-                      onPressed:
-                          null, // Fails closed until a scoped voice-test capability exists.
-                      icon: const Icon(Icons.campaign_outlined),
-                      label: Text(t('inst.probarVoz'))))),
-      ]));
+  Widget build(BuildContext context) {
+    final microphones =
+        controller.devices.where((d) => d.isMicrophone).toList();
+    return _StepFrame(
+        title: t('install.p10'),
+        onBack: () => controller.goTo(InstallStep.devices,
+            (operation) => _confirmOperation(context, operation)),
+        onSkip: () => controller.skip(InstallStep.voice,
+            (operation) => _confirmOperation(context, operation)),
+        onNext: controller.microphonesAssigned
+            ? () => controller.complete(InstallStep.voice,
+                (operation) => _confirmOperation(context, operation))
+            : null,
+        child: Column(children: [
+          if (microphones.isEmpty)
+            const ListTile(
+                leading: Icon(Icons.mic_off_outlined),
+                title: Text('No se han detectado micrófonos')),
+          for (final mic in microphones)
+            Card(
+                child: ListTile(
+              title: Text(mic.name.isEmpty ? mic.id : mic.name),
+              subtitle: Text(mic.room ?? 'Sin estancia'),
+              trailing: DropdownButton<String>(
+                value: mic.room,
+                hint: const Text('Asignar'),
+                items: controller.session!.rooms
+                    .map((r) => DropdownMenuItem(
+                        value: r.id ?? r.name, child: Text(r.name)))
+                    .toList(),
+                onChanged: (room) {
+                  if (room != null)
+                    controller.assignMicrophone(mic.id, room,
+                        (operation) => _confirmOperation(context, operation));
+                },
+              ),
+            )),
+          for (final room in controller.session!.rooms)
+            OutlinedButton.icon(
+              onPressed: () async {
+                final passed = await controller.testVoice(room.id ?? room.name,
+                    (operation) => _confirmOperation(context, operation));
+                if (context.mounted)
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(passed
+                          ? 'Prueba de voz correcta'
+                          : 'La prueba de voz ha fallado')));
+              },
+              icon: const Icon(Icons.campaign_outlined),
+              label: Text('Probar voz · ${room.name}'),
+            ),
+        ]));
+  }
 }
 
 class _CheckStep extends StatelessWidget {
@@ -653,6 +756,10 @@ class _CheckStep extends StatelessWidget {
                   (operation) => _confirmOperation(context, operation)),
               icon: const Icon(Icons.fact_check),
               label: Text(t('install.runCheck'))),
+          OutlinedButton.icon(
+              onPressed: () => _showHistory(context),
+              icon: const Icon(Icons.history),
+              label: const Text('Historial y deshacer')),
           const SizedBox(height: 12),
           if (c != null) ...[
             _checkRow(t('install.block.unavailable'), c.unresponsive == 0,
@@ -675,6 +782,35 @@ class _CheckStep extends StatelessWidget {
                 label: Text(t('install.backupNow'))),
           ],
         ]));
+  }
+
+  Future<void> _showHistory(BuildContext context) async {
+    await controller.loadHistory();
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+              child: ListView(children: [
+                const ListTile(title: Text('Historial de operaciones')),
+                for (final record in controller.operations)
+                  ListTile(
+                    title: Text(
+                        record.summary.isEmpty ? record.kind : record.summary),
+                    subtitle: Text(record.kind),
+                    trailing: record.undoable
+                        ? TextButton(
+                            onPressed: () async {
+                              Navigator.pop(sheetContext);
+                              await controller.undo(
+                                  record,
+                                  (operation) =>
+                                      _confirmOperation(context, operation));
+                            },
+                            child: const Text('Deshacer'))
+                        : null,
+                  ),
+              ]),
+            ));
   }
 
   Widget _checkRow(String label, bool ok, String value) => ListTile(
@@ -704,9 +840,9 @@ class _HandoverStepState extends State<_HandoverStep> {
         onNext: invitation == null
             ? () => widget.controller
                 .handover((operation) => _confirmOperation(context, operation))
-            : () => Navigator.of(context).popUntil((r) => r.isFirst),
+            : null,
         nextLabel:
-            invitation == null ? t('install.handover') : t('comun.cerrar'),
+            invitation == null ? t('install.handover') : 'Pendiente del dueño',
         child: Column(children: [
           if (invitation == null) ...[
             Text(t('install.handoverWarning')),
@@ -719,8 +855,22 @@ class _HandoverStepState extends State<_HandoverStep> {
             Container(
                 color: Colors.white,
                 padding: const EdgeInsets.all(12),
-                child: QrImageView(data: invitation, size: 240)),
+                child: QrImageView(data: invitation.deepLink, size: 240)),
             const SizedBox(height: 12),
+            Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+              OutlinedButton(
+                  onPressed: () => widget.controller.handover(
+                      (operation) => _confirmOperation(context, operation),
+                      replace: true),
+                  child: const Text('Reemplazar invitación')),
+              OutlinedButton(
+                  onPressed: () => widget.controller.revokeHandover(
+                      (operation) => _confirmOperation(context, operation)),
+                  child: const Text('Revocar')),
+              OutlinedButton(
+                  onPressed: widget.controller.refreshHandover,
+                  child: const Text('Comprobar aceptación')),
+            ]),
             Text(t('install.ownerMemoryOnly'),
                 style: sans(12, color: AureColors.gris),
                 textAlign: TextAlign.center),
