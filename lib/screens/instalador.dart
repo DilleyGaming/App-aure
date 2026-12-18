@@ -5,12 +5,13 @@ import 'package:flutter/services.dart';
 
 import '../ha/ha_home.dart';
 import '../i18n.dart';
+import '../installer/installer_flow.dart';
 import '../theme.dart';
 import '../widgets/avisos.dart';
 import '../widgets/common.dart';
 
 void abrirInstalador(BuildContext context, HaHome home) {
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstaladorScreen(home: home)));
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstallerLanding(home: home)));
 }
 
 /// Modo instalador: comprobar en minutos que toda la casa responde.
