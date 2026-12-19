@@ -48,7 +48,7 @@ BoxQrPayload parseBoxQr(String raw) {
     throw const BoxQrFormatException('Dirección de caja no segura');
   }
   if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$').hasMatch(boxId) ||
-      !RegExp(r'^[A-Z0-9]{8,32}$').hasMatch(claim) ||
+      !RegExp(r'^[A-Z0-9]{24,32}$').hasMatch(claim) ||
       !RegExp(r'^[A-Fa-f0-9]{64}$').hasMatch(rawFingerprint) ||
       !RegExp(r'^[a-f0-9]{64}$').hasMatch(fingerprint)) {
     throw const BoxQrFormatException(

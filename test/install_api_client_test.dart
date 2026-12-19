@@ -23,7 +23,7 @@ void main() {
 
     final token = await client.bootstrap(
       boxId: 'box_123',
-      claimCode: 'ABCDEFGH',
+      claimCode: 'AUREFACTORYCODE000000000001',
       identity: 'tech-1',
       pin: '739201',
     );
@@ -33,7 +33,7 @@ void main() {
     expect(request.headers, isNot(contains('authorization')));
     expect(jsonDecode(request.body), {
       'box_id': 'box_123',
-      'claim_code': 'ABCDEFGH',
+      'claim_code': 'AUREFACTORYCODE000000000001',
       'identity': 'tech-1',
       'pin': '739201',
     });
