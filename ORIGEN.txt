@@ -1,0 +1,6 @@
+commit=f4431e727e43ec59e070ae86c142c68111234a0b
+run=50513016280
+ref=feat/asistente-instalacion-fase1
+flutter=3.38.5
+package=com.haspeer.aure.installerpreview
+updates=disabled
