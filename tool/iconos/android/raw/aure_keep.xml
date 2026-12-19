@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los iconos de notificación se usan por nombre desde Dart: que no los quite el reductor de recursos. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_aure,@drawable/ic_bg_service_small" />

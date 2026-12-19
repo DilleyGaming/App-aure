@@ -43,7 +43,7 @@ class Alertas {
     try {
       const darwin = DarwinInitializationSettings();
       final ajustes = InitializationSettings(
-        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: const AndroidInitializationSettings('@drawable/ic_stat_aure'),
         iOS: darwin,
         macOS: darwin,
         linux: const LinuxInitializationSettings(defaultActionName: 'Abrir'),
@@ -76,6 +76,8 @@ class Alertas {
           android: AndroidNotificationDetails(
             'aure_permisos',
             'Permisos de Auré',
+            icon: '@drawable/ic_stat_aure',
+            color: Color(0xFFD4B57A),
             importance: Importance.high,
             priority: Priority.high,
           ),
@@ -100,6 +102,8 @@ class Alertas {
             android: AndroidNotificationDetails(
               'aure_avisos',
               'Avisos de la casa',
+              icon: '@drawable/ic_stat_aure',
+              color: Color(0xFFD4B57A),
               importance: Importance.high,
               priority: Priority.high,
             ),

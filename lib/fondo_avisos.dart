@@ -146,7 +146,7 @@ class _Vigia {
   Future<void> empezar() async {
     try {
       await _notis.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_aure')),
       );
     } catch (_) {}
     unawaited(_bucle());
@@ -285,6 +285,8 @@ class _Vigia {
           android: AndroidNotificationDetails(
             critico ? FondoAvisos.canalCriticos : FondoAvisos.canalAvisos,
             critico ? 'Alarmas de la casa' : 'Avisos de la casa',
+            icon: '@drawable/ic_stat_aure',
+            color: Color(0xFFD4B57A),
             importance: critico ? Importance.max : Importance.high,
             priority: critico ? Priority.max : Priority.high,
             category: critico ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.status,
