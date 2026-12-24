@@ -53,7 +53,7 @@ class HaArea {
 
 enum HaStatus { connecting, connected, error }
 
-enum FalloOrden { sinConexion, sinPermiso, aparato, tiempoAgotado }
+enum FalloOrden { sinConexion, sesionCaducada, sinPermiso, aparato, tiempoAgotado }
 
 class AvisoOrden {
   const AvisoOrden(this.motivo, this.texto);
@@ -90,8 +90,10 @@ class HaHome extends ChangeNotifier {
     http.Client? clienteHttp,
     this.timeoutServicio = const Duration(seconds: 8),
     this.timeoutEstado = const Duration(seconds: 2),
+    DateTime Function()? ahora,
   })  : _clienteHttp = clienteHttp ?? http.Client(),
         _cerrarClienteHttp = clienteHttp == null,
+        _ahora = ahora ?? DateTime.now,
         baseUrl = direcciones.first;
 
   final List<String> direcciones;
@@ -102,6 +104,9 @@ class HaHome extends ChangeNotifier {
   final bool _cerrarClienteHttp;
   final Duration timeoutServicio;
   final Duration timeoutEstado;
+  final DateTime Function() _ahora;
+  DateTime? _ultimaRenovacionCorrecta;
+  Future<bool>? _renovacionEnCurso;
 
   static const controlables = {'light', 'switch', 'cover', 'climate', 'media_player', 'fan'};
 
@@ -217,7 +222,7 @@ class HaHome extends ChangeNotifier {
     if (renovar != null) {
       await _renovarToken();
       // Los tokens de sesión duran 30 minutos: se renuevan antes de que caduquen.
-      _renovacion = Timer.periodic(const Duration(minutes: 20), (_) => _renovarToken());
+      _renovacion = Timer.periodic(const Duration(minutes: 20), (_) => renovarSiNecesario());
     }
     await _cargarEstados();
     await _cargarNombre();
@@ -265,16 +270,39 @@ class HaHome extends ChangeNotifier {
   bool get usandoFuera => direcciones.length > 1 && baseUrl != direcciones.first;
 
   Future<bool> _renovarToken() async {
+    final enCurso = _renovacionEnCurso;
+    if (enCurso != null) return enCurso;
+    final tarea = _hacerRenovacionToken();
+    _renovacionEnCurso = tarea;
+    try {
+      return await tarea;
+    } finally {
+      if (identical(_renovacionEnCurso, tarea)) _renovacionEnCurso = null;
+    }
+  }
+
+  Future<bool> _hacerRenovacionToken() async {
     final r = renovar;
     if (r == null) return false;
     try {
       final nuevo = await r(baseUrl);
-      if (nuevo != null) {
+      if (nuevo != null && nuevo.isNotEmpty) {
         token = nuevo;
+        _ultimaRenovacionCorrecta = _ahora();
         return true;
       }
     } catch (_) {}
     return false;
+  }
+
+  /// Al volver del segundo plano, recupera una sesión que el temporizador no pudo renovar.
+  Future<bool> renovarSiNecesario() {
+    if (renovar == null) return Future<bool>.value(false);
+    final ultima = _ultimaRenovacionCorrecta;
+    if (ultima != null && _ahora().difference(ultima) < const Duration(minutes: 20)) {
+      return Future<bool>.value(true);
+    }
+    return _renovarToken();
   }
 
   Future<void> _cargarEstados({bool reintentado = false}) async {
@@ -682,14 +710,16 @@ class HaHome extends ChangeNotifier {
     return const [];
   }
 
-  String _accionOrden(String servicio) => switch (servicio) {
-        'turn_on' => t('orden.encender'),
-        'turn_off' => t('orden.apagar'),
-        'open_cover' || 'open' => t('orden.abrir'),
-        'close_cover' || 'close' => t('orden.cerrar'),
-        'lock' => t('orden.bloquear'),
-        'unlock' => t('orden.desbloquear'),
-        _ => t('orden.controlar'),
+  String _accionOrden(String servicio) => t('orden.${_claveAccionOrden(servicio)}');
+
+  String _claveAccionOrden(String servicio) => switch (servicio) {
+        'turn_on' => 'encender',
+        'turn_off' => 'apagar',
+        'open_cover' || 'open' => 'abrir',
+        'close_cover' || 'close' => 'cerrar',
+        'lock' => 'bloquear',
+        'unlock' => 'desbloquear',
+        _ => 'controlar',
       };
 
   String _aparatoOrden(dynamic objetivo) {
@@ -698,20 +728,21 @@ class HaHome extends ChangeNotifier {
     if (ids.isEmpty) return t('orden.aparato');
     final e = entities[ids.single];
     if (e == null) return t('orden.aparato');
-    final nombre = e.name;
-    if (I18n.i.idioma != Idioma.es) return nombre;
-    final minusculas = nombre.toLowerCase();
-    if (RegExp(r'^(la |las |el |los )').hasMatch(minusculas)) return nombre;
-    if (e.domain == 'light' || RegExp(r'^(luz|puerta|persiana|alarma)').hasMatch(minusculas)) return 'la $nombre';
-    return 'el $nombre';
+    return '"${e.name}"';
   }
 
   String _textoFallo(FalloOrden motivo, String servicio, dynamic objetivo) {
+    if (motivo == FalloOrden.sesionCaducada) return t('orden.sesionCaducada');
+    if (motivo == FalloOrden.tiempoAgotado) {
+      var accion = _claveAccionOrden(servicio);
+      if (!{'encender', 'apagar', 'abrir', 'cerrar'}.contains(accion)) accion = 'controlar';
+      return t('orden.tiempoAgotado.$accion');
+    }
     final clave = switch (motivo) {
       FalloOrden.sinConexion => 'orden.sinConexion',
       FalloOrden.sinPermiso => 'orden.sinPermiso',
       FalloOrden.aparato => 'orden.fallo',
-      FalloOrden.tiempoAgotado => 'orden.tiempoAgotado',
+      FalloOrden.sesionCaducada || FalloOrden.tiempoAgotado => throw StateError('tratado arriba'),
     };
     return t(clave, {'accion': _accionOrden(servicio), 'aparato': _aparatoOrden(objetivo)});
   }
@@ -731,7 +762,8 @@ class HaHome extends ChangeNotifier {
     _avisar();
   }
 
-  Future<void> _releerEstadoReal(dynamic objetivo) async {
+  Future<Map<String, HaEntity>> _releerEstadoReal(dynamic objetivo) async {
+    final leidas = <String, HaEntity>{};
     final lecturas = _idsObjetivo(objetivo).map((id) async {
       try {
         final respuesta = await _clienteHttp
@@ -739,15 +771,52 @@ class HaHome extends ChangeNotifier {
             .timeout(timeoutEstado);
         if (!_cerrado && respuesta.statusCode == 200) {
           _guardar(Map<String, dynamic>.from(jsonDecode(respuesta.body) as Map));
+          final entidad = entities[id];
+          if (entidad != null) leidas[id] = entidad;
         }
       } catch (_) {
-        // Sin una lectura válida, conservamos la última instantánea real conocida.
+        // La ausencia de una lectura válida queda representada como estado desconocido.
       }
     });
     try {
       await Future.wait(lecturas).timeout(timeoutEstado);
     } catch (_) {}
     _avisar();
+    return leidas;
+  }
+
+  bool _coincideConOrden(
+    String servicio,
+    Map<String, dynamic> datos,
+    Map<String, HaEntity> leidas,
+  ) {
+    final ids = _idsObjetivo(datos['entity_id']);
+    if (ids.isEmpty || ids.any((id) => !leidas.containsKey(id))) return false;
+    final estadoEsperado = switch (servicio) {
+      'turn_on' => 'on',
+      'turn_off' => 'off',
+      'open_cover' || 'open' => 'open',
+      'close_cover' || 'close' => 'closed',
+      'lock' => 'locked',
+      'unlock' => 'unlocked',
+      'alarm_disarm' => 'disarmed',
+      'alarm_arm_home' => 'armed_home',
+      'alarm_arm_away' => 'armed_away',
+      'alarm_arm_night' => 'armed_night',
+      _ => null,
+    };
+    if (estadoEsperado == null || ids.any((id) => leidas[id]!.state != estadoEsperado)) return false;
+
+    final brilloPorcentaje = datos['brightness_pct'];
+    final brilloDirecto = datos['brightness'];
+    if (servicio == 'turn_on' && (brilloPorcentaje is num || brilloDirecto is num)) {
+      final esperado = brilloDirecto is num ? brilloDirecto.toDouble() : brilloPorcentaje * 255 / 100;
+      return ids.every((id) {
+        final real = leidas[id]!.attributes['brightness'];
+        return real is num && (real.toDouble() - esperado).abs() <= 3;
+      });
+    }
+    return true;
   }
 
   Future<bool> service(
@@ -758,22 +827,29 @@ class HaHome extends ChangeNotifier {
   }) async {
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
+
+    Future<http.Response> enviar() => _clienteHttp
+        .post(
+          Uri.parse('$baseUrl/api/services/$domain/$service'),
+          headers: _headers,
+          body: jsonEncode(data),
+        )
+        .timeout(timeoutServicio);
+
     FalloOrden? fallo;
     try {
-      final respuesta = await _clienteHttp
-          .post(
-            Uri.parse('$baseUrl/api/services/$domain/$service'),
-            headers: _headers,
-            body: jsonEncode(data),
-          )
-          .timeout(timeoutServicio);
-      if (respuesta.statusCode == 200 || respuesta.statusCode == 201) {
+      final tokenUsado = token;
+      var respuesta = await enviar();
+      if (respuesta.statusCode == 401) {
+        final sesionRecuperada = token != tokenUsado || await _renovarToken();
+        if (sesionRecuperada) respuesta = await enviar();
+        if (respuesta.statusCode == 401) fallo = FalloOrden.sesionCaducada;
+      }
+      if (fallo == null && (respuesta.statusCode == 200 || respuesta.statusCode == 201)) {
         if (_ws == null) await _cargarEstados();
         return true;
       }
-      fallo = respuesta.statusCode == 401 || respuesta.statusCode == 403
-          ? FalloOrden.sinPermiso
-          : FalloOrden.aparato;
+      fallo ??= respuesta.statusCode == 403 ? FalloOrden.sinPermiso : FalloOrden.aparato;
     } on TimeoutException {
       fallo = FalloOrden.tiempoAgotado;
     } on SocketException {
@@ -785,6 +861,12 @@ class HaHome extends ChangeNotifier {
     }
 
     _restaurarRespaldo(estadoAnterior);
+    if (fallo == FalloOrden.tiempoAgotado) {
+      final leidas = await _releerEstadoReal(objetivo);
+      if (_coincideConOrden(service, data, leidas)) return true;
+      _publicarFallo(fallo, service, objetivo);
+      return false;
+    }
     _publicarFallo(fallo, service, objetivo);
     await _releerEstadoReal(objetivo);
     return false;

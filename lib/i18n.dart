@@ -212,10 +212,35 @@ const _textos = <String, List<String>>{
     'You don’t have permission to {accion} {aparato}.',
     'ليس لديك إذن لـ {accion} {aparato}.',
   ],
-  'orden.tiempoAgotado': [
-    'La casa ha tardado demasiado. No he podido {accion} {aparato}.',
-    'Your home took too long. I couldn’t {accion} {aparato}.',
-    'استغرق المنزل وقتًا طويلاً. تعذر {accion} {aparato}.',
+  'orden.sesionCaducada': [
+    'Tu sesión ha caducado. Vuelve a entrar.',
+    'Your session has expired. Sign in again.',
+    'انتهت صلاحية جلستك. سجّل الدخول مرة أخرى.',
+  ],
+  'orden.tiempoAgotado.encender': [
+    'La casa está tardando. Mira si se ha encendido antes de repetir.',
+    'Your home is taking a while. Check whether it turned on before trying again.',
+    'يستغرق المنزل وقتًا. تحقق مما إذا كان قد تم التشغيل قبل المحاولة مرة أخرى.',
+  ],
+  'orden.tiempoAgotado.apagar': [
+    'La casa está tardando. Mira si se ha apagado antes de repetir.',
+    'Your home is taking a while. Check whether it turned off before trying again.',
+    'يستغرق المنزل وقتًا. تحقق مما إذا كان قد تم الإيقاف قبل المحاولة مرة أخرى.',
+  ],
+  'orden.tiempoAgotado.abrir': [
+    'La casa está tardando. Mira si se ha abierto antes de repetir.',
+    'Your home is taking a while. Check whether it opened before trying again.',
+    'يستغرق المنزل وقتًا. تحقق مما إذا كان قد فُتح قبل المحاولة مرة أخرى.',
+  ],
+  'orden.tiempoAgotado.cerrar': [
+    'La casa está tardando. Mira si se ha cerrado antes de repetir.',
+    'Your home is taking a while. Check whether it closed before trying again.',
+    'يستغرق المنزل وقتًا. تحقق مما إذا كان قد أُغلق قبل المحاولة مرة أخرى.',
+  ],
+  'orden.tiempoAgotado.controlar': [
+    'La casa está tardando. Mira el estado antes de repetir.',
+    'Your home is taking a while. Check its state before trying again.',
+    'يستغرق المنزل وقتًا. تحقق من حالته قبل المحاولة مرة أخرى.',
   ],
   'orden.encender': ['encender', 'turn on', 'تشغيل'],
   'orden.apagar': ['apagar', 'turn off', 'إيقاف'],

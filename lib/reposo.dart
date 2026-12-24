@@ -15,7 +15,15 @@ class Reposo extends ChangeNotifier {
 
   final navigatorKey = GlobalKey<NavigatorState>();
 
-  HaHome? home;
+  HaHome? _home;
+  HaHome? get home => _home;
+  set home(HaHome? valor) {
+    if (identical(_home, valor)) return;
+    _home = valor;
+    // Shell conecta la casa durante initState: avisamos al terminar ese frame para
+    // que MaterialApp.builder pueda añadir sus capas globales sin reconstruir en pleno build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  }
   bool activo = false;
   int _ocupado = 0;
   Timer? _temporizador;
@@ -74,7 +82,7 @@ class Reposo extends ChangeNotifier {
 
   void detener() {
     _temporizador?.cancel();
-    home = null;
+    _home = null;
     activo = false;
     _ocupado = 0;
     notifyListeners();

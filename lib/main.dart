@@ -24,6 +24,7 @@ import 'theme.dart';
 import 'uso.dart';
 import 'voz.dart';
 import 'widgets/breathing_orb.dart';
+import 'widgets/avisos.dart';
 import 'widgets/splash.dart';
 
 void main() => runApp(const AureApp());
@@ -50,39 +51,54 @@ class AureApp extends StatelessWidget {
           },
         ),
         navigatorKey: Reposo.i.navigatorKey,
-        builder: (context, child) => Directionality(
-          textDirection: I18n.i.direccion,
-          child: FiltroAcento(
-            child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => Reposo.i.actividad(),
-            child: ListenableBuilder(
-              listenable: Reposo.i,
-              builder: (context, _) {
-                final casa = Reposo.i.home;
-                return Stack(
-                  children: [
-                    child ?? const SizedBox.shrink(),
-                    Positioned.fill(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 700),
-                        child: Reposo.i.activo && casa != null
+        builder: (context, child) => CapaGlobalAure(
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const Raiz(),
+      ),
+    );
+  }
+}
+
+/// Capa que MaterialApp coloca por encima de su Navigator, incluidas rutas y hojas.
+class CapaGlobalAure extends StatelessWidget {
+  const CapaGlobalAure({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: I18n.i.direccion,
+      child: FiltroAcento(
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => Reposo.i.actividad(),
+          child: ListenableBuilder(
+            listenable: Reposo.i,
+            builder: (context, _) {
+              final casa = Reposo.i.home;
+              return Stack(
+                children: [
+                  child,
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 700),
+                      child: Reposo.i.activo && casa != null
                           ? AmbientScreen(
                               key: const ValueKey('reposo'),
                               home: casa,
                               alDespertar: Reposo.i.actividad,
                             )
-                            : const SizedBox.shrink(key: ValueKey('activo')),
-                      ),
+                          : const SizedBox.shrink(key: ValueKey('activo')),
                     ),
-                  ],
-                );
-              },
-            ),
-            ),
+                  ),
+                  if (casa != null) AvisoOrdenOverlay(home: casa),
+                ],
+              );
+            },
           ),
         ),
-        home: const Raiz(),
       ),
     );
   }
