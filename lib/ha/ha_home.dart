@@ -53,6 +53,15 @@ class HaArea {
 
 enum HaStatus { connecting, connected, error }
 
+enum FalloOrden { sinConexion, sinPermiso, aparato, tiempoAgotado }
+
+class AvisoOrden {
+  const AvisoOrden(this.motivo, this.texto);
+
+  final FalloOrden motivo;
+  final String texto;
+}
+
 /// Un evento de la agenda de hoy.
 class Evento {
   const Evento(this.titulo, this.inicio, this.todoElDia);
@@ -74,12 +83,25 @@ class Persona {
 class HaHome extends ChangeNotifier {
   /// [direcciones]: primero la de casa y después la de fuera (si hay). Auré usa sola la que responda.
   /// [renovar]: si la sesión es con usuario y contraseña, pide un token nuevo cuando caduca.
-  HaHome(this.direcciones, this.token, {this.renovar}) : baseUrl = direcciones.first;
+  HaHome(
+    this.direcciones,
+    this.token, {
+    this.renovar,
+    http.Client? clienteHttp,
+    this.timeoutServicio = const Duration(seconds: 8),
+    this.timeoutEstado = const Duration(seconds: 2),
+  })  : _clienteHttp = clienteHttp ?? http.Client(),
+        _cerrarClienteHttp = clienteHttp == null,
+        baseUrl = direcciones.first;
 
   final List<String> direcciones;
   String baseUrl;
   String token;
   final Future<String?> Function(String base)? renovar;
+  final http.Client _clienteHttp;
+  final bool _cerrarClienteHttp;
+  final Duration timeoutServicio;
+  final Duration timeoutEstado;
 
   static const controlables = {'light', 'switch', 'cover', 'climate', 'media_player', 'fan'};
 
@@ -138,6 +160,10 @@ class HaHome extends ChangeNotifier {
 
   /// Respuesta larga que la IA deja "completa en la app" (plan, comparativa…).
   final detalle = ValueNotifier<Detalle?>(null);
+
+  /// Fallo de la última orden manual, para avisarlo en cualquier pantalla.
+  final avisoOrden = ValueNotifier<AvisoOrden?>(null);
+  Timer? _limpiarAvisoOrden;
 
   void _ponerDetalle(String titulo, String texto) {
     if (texto.trim().isEmpty) return;
@@ -253,7 +279,7 @@ class HaHome extends ChangeNotifier {
 
   Future<void> _cargarEstados({bool reintentado = false}) async {
     try {
-      final res = await http
+      final res = await _clienteHttp
           .get(Uri.parse('$baseUrl/api/states'), headers: _headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 401) {
@@ -508,7 +534,10 @@ class HaHome extends ChangeNotifier {
     _cerrado = true;
     _reintento?.cancel();
     _renovacion?.cancel();
+    _limpiarAvisoOrden?.cancel();
     _ws?.close();
+    avisoOrden.dispose();
+    if (_cerrarClienteHttp) _clienteHttp.close();
     super.dispose();
   }
 
@@ -641,33 +670,135 @@ class HaHome extends ChangeNotifier {
 
   // ---------- Acciones ----------
 
-  Future<void> service(String domain, String service, Map<String, dynamic> data) async {
+  static bool esAccionSensible(String domain, Map<String, dynamic> data) {
+    if ({'lock', 'cover', 'alarm_control_panel'}.contains(domain)) return true;
+    final objetivo = data['entity_id'].toString().toLowerCase();
+    return RegExp(r'puerta|door|garaje|garage|port[oó]n|cerradura|lock|alarma|alarm').hasMatch(objetivo);
+  }
+
+  List<String> _idsObjetivo(dynamic objetivo) {
+    if (objetivo is String && objetivo.isNotEmpty) return [objetivo];
+    if (objetivo is List) return objetivo.whereType<String>().where((id) => id.isNotEmpty).toList();
+    return const [];
+  }
+
+  String _accionOrden(String servicio) => switch (servicio) {
+        'turn_on' => t('orden.encender'),
+        'turn_off' => t('orden.apagar'),
+        'open_cover' || 'open' => t('orden.abrir'),
+        'close_cover' || 'close' => t('orden.cerrar'),
+        'lock' => t('orden.bloquear'),
+        'unlock' => t('orden.desbloquear'),
+        _ => t('orden.controlar'),
+      };
+
+  String _aparatoOrden(dynamic objetivo) {
+    final ids = _idsObjetivo(objetivo);
+    if (ids.length > 1) return t('orden.varios');
+    if (ids.isEmpty) return t('orden.aparato');
+    final e = entities[ids.single];
+    if (e == null) return t('orden.aparato');
+    final nombre = e.name;
+    if (I18n.i.idioma != Idioma.es) return nombre;
+    final minusculas = nombre.toLowerCase();
+    if (RegExp(r'^(la |las |el |los )').hasMatch(minusculas)) return nombre;
+    if (e.domain == 'light' || RegExp(r'^(luz|puerta|persiana|alarma)').hasMatch(minusculas)) return 'la $nombre';
+    return 'el $nombre';
+  }
+
+  String _textoFallo(FalloOrden motivo, String servicio, dynamic objetivo) {
+    final clave = switch (motivo) {
+      FalloOrden.sinConexion => 'orden.sinConexion',
+      FalloOrden.sinPermiso => 'orden.sinPermiso',
+      FalloOrden.aparato => 'orden.fallo',
+      FalloOrden.tiempoAgotado => 'orden.tiempoAgotado',
+    };
+    return t(clave, {'accion': _accionOrden(servicio), 'aparato': _aparatoOrden(objetivo)});
+  }
+
+  void _publicarFallo(FalloOrden motivo, String servicio, dynamic objetivo) {
+    if (_cerrado) return;
+    _limpiarAvisoOrden?.cancel();
+    avisoOrden.value = AvisoOrden(motivo, _textoFallo(motivo, servicio, objetivo));
+    _limpiarAvisoOrden = Timer(const Duration(seconds: 6), () {
+      if (!_cerrado) avisoOrden.value = null;
+    });
+  }
+
+  void _restaurarRespaldo(Map<String, HaEntity>? respaldo) {
+    if (respaldo == null) return;
+    entities.addAll(respaldo);
+    _avisar();
+  }
+
+  Future<void> _releerEstadoReal(dynamic objetivo) async {
+    final lecturas = _idsObjetivo(objetivo).map((id) async {
+      try {
+        final respuesta = await _clienteHttp
+            .get(Uri.parse('$baseUrl/api/states/$id'), headers: _headers)
+            .timeout(timeoutEstado);
+        if (!_cerrado && respuesta.statusCode == 200) {
+          _guardar(Map<String, dynamic>.from(jsonDecode(respuesta.body) as Map));
+        }
+      } catch (_) {
+        // Sin una lectura válida, conservamos la última instantánea real conocida.
+      }
+    });
+    try {
+      await Future.wait(lecturas).timeout(timeoutEstado);
+    } catch (_) {}
+    _avisar();
+  }
+
+  Future<bool> service(
+    String domain,
+    String service,
+    Map<String, dynamic> data, {
+    Map<String, HaEntity>? estadoAnterior,
+  }) async {
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
+    FalloOrden? fallo;
     try {
-      await http
+      final respuesta = await _clienteHttp
           .post(
             Uri.parse('$baseUrl/api/services/$domain/$service'),
             headers: _headers,
             body: jsonEncode(data),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(timeoutServicio);
+      if (respuesta.statusCode == 200 || respuesta.statusCode == 201) {
+        if (_ws == null) await _cargarEstados();
+        return true;
+      }
+      fallo = respuesta.statusCode == 401 || respuesta.statusCode == 403
+          ? FalloOrden.sinPermiso
+          : FalloOrden.aparato;
+    } on TimeoutException {
+      fallo = FalloOrden.tiempoAgotado;
+    } on SocketException {
+      fallo = FalloOrden.sinConexion;
+    } on http.ClientException {
+      fallo = FalloOrden.sinConexion;
     } catch (_) {
-      // Si falla, el estado real llegará al reconectar.
+      fallo = FalloOrden.aparato;
     }
-    if (_ws == null) await _cargarEstados();
+
+    _restaurarRespaldo(estadoAnterior);
+    _publicarFallo(fallo, service, objetivo);
+    await _releerEstadoReal(objetivo);
+    return false;
   }
 
-  /// Orden al momento: sale por la conexión que ya está abierta y no espera respuesta.
-  /// Es lo que usa el mando de la tele para que cada pulsación sea instantánea.
-  void ya(String domain, String service, Map<String, dynamic> data) {
+  /// Solo el mando multimedia conserva el envío inmediato por WebSocket. Para una acción
+  /// sensible, el Future no termina hasta conocer el resultado HTTP y publicar cualquier fallo.
+  Future<bool> ya(String domain, String service, Map<String, dynamic> data) async {
+    if (esAccionSensible(domain, data)) return this.service(domain, service, data);
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
-    if (_ws == null) {
-      this.service(domain, service, data);
-      return;
-    }
+    if (_ws == null) return this.service(domain, service, data);
     _enviar({'type': 'call_service', 'domain': domain, 'service': service, 'service_data': data});
+    return true;
   }
 
   /// El mando de la tele (Android TV / Google TV), si la casa tiene uno.
@@ -724,7 +855,12 @@ class HaHome extends ChangeNotifier {
     entities[e.id] = e.withState(estabaEncendido ? 'off' : 'on');
     _avisar();
     final dominio = {'light', 'switch', 'fan'}.contains(e.domain) ? e.domain : 'homeassistant';
-    await service(dominio, estabaEncendido ? 'turn_off' : 'turn_on', {'entity_id': e.id});
+    await service(
+      dominio,
+      estabaEncendido ? 'turn_off' : 'turn_on',
+      {'entity_id': e.id},
+      estadoAnterior: {e.id: e},
+    );
   }
 
   static const _modosColor = {'color_temp', 'hs', 'rgb', 'rgbw', 'rgbww', 'xy'};

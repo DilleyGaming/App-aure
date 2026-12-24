@@ -294,6 +294,56 @@ class EstanciaPanel extends StatelessWidget {
 }
 
 /// Estructura principal: en móvil, Auré lista para hablar; en tablet, el panel de la casa.
+class _AvisoOrdenOverlay extends StatelessWidget {
+  const _AvisoOrdenOverlay({required this.home});
+
+  final HaHome home;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<AvisoOrden?>(
+      valueListenable: home.avisoOrden,
+      builder: (context, aviso, _) {
+        if (aviso == null) return const SizedBox.shrink();
+        return PositionedDirectional(
+          top: 0,
+          start: 16,
+          end: 16,
+          child: SafeArea(
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Material(
+                  color: AureColors.panelAlto,
+                  elevation: 8,
+                  shadowColor: Colors.black45,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AureColors.dorado.withValues(alpha: 0.45)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, color: AureColors.dorado),
+                        const SizedBox(width: 12),
+                        Flexible(child: Text(aviso.texto, style: sans(14))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.home, required this.alDesconectar});
 
@@ -476,6 +526,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             AvisoConexion(home: widget.home, alCambiar: widget.alDesconectar),
             if (d.esPared) Positioned.fill(child: VozPared(home: widget.home)),
             const PermisoOverlay(),
+            _AvisoOrdenOverlay(home: widget.home),
           ],
         );
       },

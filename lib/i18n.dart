@@ -197,6 +197,35 @@ const _textos = <String, List<String>>{
     "I can't reach your home. Check the address.",
     'لا أستطيع الوصول إلى منزلك. تحقّق من العنوان.',
   ],
+  'orden.fallo': [
+    'No he podido {accion} {aparato}. Inténtalo otra vez.',
+    'I couldn’t {accion} {aparato}. Try again.',
+    'تعذر {accion} {aparato}. حاول مرة أخرى.',
+  ],
+  'orden.sinConexion': [
+    'Sin conexión. No he podido {accion} {aparato}.',
+    'No connection. I couldn’t {accion} {aparato}.',
+    'لا يوجد اتصال. تعذر {accion} {aparato}.',
+  ],
+  'orden.sinPermiso': [
+    'No tienes permiso para {accion} {aparato}.',
+    'You don’t have permission to {accion} {aparato}.',
+    'ليس لديك إذن لـ {accion} {aparato}.',
+  ],
+  'orden.tiempoAgotado': [
+    'La casa ha tardado demasiado. No he podido {accion} {aparato}.',
+    'Your home took too long. I couldn’t {accion} {aparato}.',
+    'استغرق المنزل وقتًا طويلاً. تعذر {accion} {aparato}.',
+  ],
+  'orden.encender': ['encender', 'turn on', 'تشغيل'],
+  'orden.apagar': ['apagar', 'turn off', 'إيقاف'],
+  'orden.abrir': ['abrir', 'open', 'فتح'],
+  'orden.cerrar': ['cerrar', 'close', 'إغلاق'],
+  'orden.bloquear': ['bloquear', 'lock', 'قفل'],
+  'orden.desbloquear': ['desbloquear', 'unlock', 'فتح قفل'],
+  'orden.controlar': ['controlar', 'control', 'التحكم في'],
+  'orden.aparato': ['el aparato', 'the device', 'الجهاز'],
+  'orden.varios': ['los aparatos', 'the devices', 'الأجهزة'],
 
   // Conectar
   'conectar.direccion': ['Dirección de la casa', 'Home address', 'عنوان المنزل'],
