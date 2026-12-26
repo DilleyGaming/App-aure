@@ -38,6 +38,12 @@ flutter:
     - assets/logo/
     - assets/sonidos/
     - assets/legal/
+    - assets/casa/
+    - assets/casa/villa/
+    - assets/casa/camaras/
+  shaders:
+    - shaders/estancia.frag
+    - shaders/estancia_grande.frag
   fonts:
     - family: BodoniModa
       fonts:
@@ -48,3 +54,6 @@ flutter:
     - family: Jost
       fonts:
         - asset: assets/fonts/Jost.ttf
+    - family: AppsTele
+      fonts:
+        - asset: assets/fonts/AppsTele.otf

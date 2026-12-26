@@ -28,6 +28,7 @@ class ConnectScreen extends StatefulWidget {
     this.errorInicial,
     this.volverA,
     this.alVolver,
+    this.alMuestra,
   });
 
   /// Devuelve un mensaje de error, o null si todo ha ido bien.
@@ -41,6 +42,9 @@ class ConnectScreen extends StatefulWidget {
   /// Al añadir otra casa: botón para volver a la que estaba abierta.
   final String? volverA;
   final VoidCallback? alVolver;
+
+  /// Entrar en una casa de muestra ('villa'), sin conexión, para verla o enseñarla.
+  final void Function(String id)? alMuestra;
 
   @override
   State<ConnectScreen> createState() => _ConnectScreenState();
@@ -202,6 +206,31 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   const SizedBox(height: 8),
                   Text(t('app.lema'), textAlign: TextAlign.center, style: serif(18, color: AureColors.gris)),
                   const SizedBox(height: 30),
+                  if (widget.alMuestra != null && widget.alVolver == null) ...[
+                    Row(
+                      children: [
+                        for (final (i, m) in const [('villa', 'viva.verVilla')].indexed) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          Expanded(
+                            child: Pressable(
+                              label: t(m.$2),
+                              onTap: () => widget.alMuestra!(m.$1),
+                              child: Container(
+                                height: 58,
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(color: AureColors.panelAlto, borderRadius: BorderRadius.circular(20)),
+                                child: Text(t(m.$2), textAlign: TextAlign.center, maxLines: 2, style: sans(14, weight: FontWeight.w600)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(t('viva.muestraSub'), textAlign: TextAlign.center, style: sans(13, color: AureColors.gris)),
+                    const SizedBox(height: 24),
+                  ],
                   if (puedeEscanear) ...[
                     Pressable(
                       label: t('qr.escanear'),

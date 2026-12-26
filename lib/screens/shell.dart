@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../actualizar.dart';
+import '../casa_viva/casa_viva_view.dart';
+import '../casa_viva/mandos.dart';
+import '../casa_viva/vivienda.dart';
+import '../pantalla.dart';
 import '../alertas.dart';
 import '../ha/ha_home.dart';
 import '../atajos.dart';
@@ -56,6 +60,8 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
   if (!context.mounted) return;
   final tienePin = await PinPared.tienePin();
   if (!context.mounted) return;
+  // En la villa de muestra no salen los ajustes que guardan datos de la casa de verdad.
+  final deMuestra = home is CasaDeMuestra, hayVuelta = deMuestra && Muestra.volver != null;
   await abrirHoja<void>(context, builder: (hoja) {
     Widget opcion(IconData icono, String titulo, String? subtitulo, VoidCallback onTap) => ListTile(
           contentPadding: EdgeInsets.zero,
@@ -80,8 +86,13 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
           const SizedBox(height: 6),
           Text(t('nav.ajustes'), style: serif(28)),
           const SizedBox(height: 6),
-          Text(t('ajustes.conectada', {'url': home.baseUrl}), style: sans(14, color: AureColors.gris)),
+          Text(deMuestra ? t('viva.muestra') : t('ajustes.conectada', {'url': home.baseUrl}), style: sans(14, color: AureColors.gris)),
           const SizedBox(height: 14),
+          if (hayVuelta)
+            opcion(Icons.home_outlined, t('villa.volver'), null, () {
+              Navigator.pop(hoja);
+              Muestra.volver?.call();
+            }),
           if (!d.esPared)
             opcion(Icons.person_outline, t('ajustes.preferencias'), t('ajustes.preferenciasSub'), () {
               Navigator.pop(hoja);
@@ -103,7 +114,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
                 Navigator.pop(hoja);
               },
             ),
-          if (!invitado && !d.esPared)
+          if (!invitado && !d.esPared && !deMuestra)
             opcion(
               Icons.home_work_outlined,
               t('casas.titulo'),
@@ -115,7 +126,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
                 abrirCasas(context);
               },
             ),
-          if (!invitado && !d.esPared) ...[
+          if (!invitado && !d.esPared && !deMuestra) ...[
             opcion(Icons.qr_code_2, t('qr.otroMovil'), t('qr.otroMovilSub'), () {
               Navigator.pop(hoja);
               mostrarQrConexion(context, home);
@@ -152,7 +163,7 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
               Navigator.pop(hoja);
               PinPared.configurar(context);
             }),
-          if (home.esAdmin && !invitado)
+          if (home.esAdmin && !invitado && !deMuestra)
             opcion(Icons.construction_outlined, t('inst.titulo'), t('inst.sub'), () {
               Navigator.pop(hoja);
               abrirInstalador(context, home);
@@ -161,7 +172,22 @@ Future<void> abrirAjustes(BuildContext context, HaHome home, VoidCallback alDesc
             Navigator.pop(hoja);
             Reposo.i.mostrar();
           }),
-          if (!invitado && !d.esPared)
+          opcion(
+            Icons.schedule,
+            t('viva.reloj'),
+            PantallaStore.i.relojSeda ? t('viva.relojSeda') : t('viva.relojClasico'),
+            () {
+              PantallaStore.i.cambiarReloj(!PantallaStore.i.relojSeda);
+              Navigator.pop(hoja);
+              Reposo.i.mostrar();
+            },
+          ),
+          if (!deMuestra && !invitado && !d.esPared && Muestra.abrir != null)
+            opcion(Icons.villa_outlined, t('viva.verVilla'), t('villa.verSub'), () {
+              Navigator.pop(hoja);
+              Muestra.abrir?.call('villa');
+            }),
+          if (!invitado && !d.esPared && !hayVuelta)
             opcion(Icons.logout, t('ajustes.desconectar'), null, () {
               Navigator.pop(hoja);
               alDesconectar();
@@ -307,18 +333,33 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  /// La casa que está ahora en pantalla.
+  static _ShellState? _viva;
+
   int _pestanaTablet = 0;
+  bool get _muestra => widget.home is CasaDeMuestra;
   final _paginasTablet = PageController();
 
   // Móvil: Auré y, deslizando, Inicio, Habitaciones y Escenas.
-  int _paginaMovil = 0;
-  final _paginasMovil = PageController();
+  // Si la casa tiene sus habitaciones dibujadas, se abre por ellas.
+  late final int _portada = Viviendas.i.para(widget.home) == null ? 0 : 1;
+  late int _paginaMovil = _portada;
+  late final _paginasMovil = PageController(initialPage: _portada);
 
   late final VigilanteCasa _vigilante = VigilanteCasa(widget.home);
 
   @override
   void initState() {
     super.initState();
+    // La pantalla de una habitación se abre por la suya.
+    // Al cambiar de casa, la anterior aún se está despidiendo en pantalla: se avisa cuando acaba el fotograma.
+    final primera = Viviendas.i.para(widget.home)?.deArea(widget.home, DispositivoStore.i.area)?.id;
+    if (estanciaVista.value != primera) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) estanciaVista.value = primera;
+      });
+    }
+    _viva = this;
     Reposo.i.home = widget.home;
     Reposo.i.actividad();
     _vigilante;
@@ -328,10 +369,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Alertas.conectar(widget.home);
     // Avisos con la app cerrada: servicio ligero en segundo plano (se puede quitar en Ajustes).
     WidgetsBinding.instance.addObserver(this);
-    FondoAvisos.iniciar().then((_) {
-      FondoAvisos.reconectar();
-      FondoAvisos.visible(true);
-    });
+    // La casa de muestra no tiene nada de qué avisar.
+    if (!_muestra) {
+      FondoAvisos.iniciar().then((_) {
+        FondoAvisos.reconectar();
+        FondoAvisos.visible(true);
+      });
+    }
     // Cuando llaman al timbre: aviso con la cámara de la entrada en directo.
     VigilanteCasa.alLlamar = (timbre) {
       Reposo.i.despertar();
@@ -340,10 +384,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Privacidad: la primera vez se explica qué se guarda y se pide conformidad.
-      Privacidad.pedirSiFalta(context);
-      ResumenManana.comprobar(context, widget.home);
+      if (widget.home is! CasaDeMuestra) {
+        Privacidad.pedirSiFalta(context);
+        ResumenManana.comprobar(context, widget.home);
+      }
       Future<void>.delayed(const Duration(seconds: 3), () {
-        if (mounted) Actualizar.comprobar(context);
+        if (mounted && widget.home is! CasaDeMuestra) Actualizar.comprobar(context);
       });
       // Los invitados caducados se borran solos de la casa.
       Future<void>.delayed(const Duration(seconds: 12), () {
@@ -357,20 +403,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     _paginasTablet.dispose();
     _paginasMovil.dispose();
     _vigilante.parar();
-    Atajos.dejarDeEscuchar();
-    WidgetCasa.dejarDeEscuchar();
-    VigilanteCasa.alLlamar = null;
-    PermisosStore.i.desconectar();
-    Alertas.desconectar();
+    // Al cambiar de casa, la nueva ya está en marcha cuando esta termina de irse: no se le quita nada.
+    if (_viva == this) {
+      _viva = null;
+      Atajos.dejarDeEscuchar();
+      WidgetCasa.dejarDeEscuchar();
+      VigilanteCasa.alLlamar = null;
+      PermisosStore.i.desconectar();
+      Alertas.desconectar();
+    }
     WidgetsBinding.instance.removeObserver(this);
-    FondoAvisos.visible(false);
+    if (!_muestra && (_viva == null || _viva!._muestra)) FondoAvisos.visible(false);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     // Con la app a la vista, los avisos los enseña ella; si no, el servicio en segundo plano.
-    FondoAvisos.visible(estado == AppLifecycleState.resumed);
+    if (!_muestra) FondoAvisos.visible(estado == AppLifecycleState.resumed);
     if (estado == AppLifecycleState.resumed) {
       unawaited(widget.home.renovarSiNecesario());
     }
@@ -410,9 +460,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// Móvil: se pasa de Auré a la casa deslizando el dedo; la luz del centro de la barra vuelve a Auré.
   Widget _movil() {
     return PopScope(
-      canPop: _paginaMovil == 0,
+      canPop: _paginaMovil == _portada,
       onPopInvokedWithResult: (hecho, _) {
-        if (!hecho) _irMovil(0);
+        if (!hecho) _irMovil(_portada);
       },
       // Sin Scaffold con barra: así cada página respeta la barra de gestos o botones de Android.
       child: Material(
@@ -435,8 +485,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     alPerfil: () => abrirPreferencias(context, widget.home),
                   ),
                 ),
-                _conMargen(HomeTab(home: widget.home, alVerHabitaciones: () => _irMovil(2))),
-                _conMargen(RoomsTab(home: widget.home)),
+                HomeTab(
+                  home: widget.home,
+                  alVerHabitaciones: () => _irMovil(2),
+                  alPerfil: () => abrirPreferencias(context, widget.home),
+                ),
+                _conMargen(RoomsTab(home: widget.home, alElegir: () => _irMovil(1))),
                 _conMargen(ScenesTab(home: widget.home)),
               ],
             ),
@@ -491,18 +545,35 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget _tablet() {
     final d = DispositivoStore.i;
     final estancia = d.esPared && d.area != null ? d.area : null;
+    final viva = Viviendas.i.para(widget.home);
+    if (viva != null) {
+      return ValueListenableBuilder<String?>(
+        valueListenable: estanciaVista,
+        builder: (context, vista, _) {
+          final suyas = viva.visibles(widget.home);
+          return _tabletCon(viva, suyas.firstWhere((e) => e.id == vista, orElse: () => suyas.first), estancia);
+        },
+      );
+    }
+    return _tabletCon(null, null, estancia);
+  }
+
+  Widget _tabletCon(Vivienda? viva, Estancia? vista, String? estancia) {
     final opciones = [
-      if (estancia != null) widget.home.areaName(estancia) ?? t('modo.pared'),
+      if (vista != null) vista.nombre else if (estancia != null) widget.home.areaName(estancia) ?? t('modo.pared'),
       t('nav.habitaciones'),
       t('nav.escenas'),
     ];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
+        left: _portada == 0,
+        top: _portada == 0,
+        bottom: _portada == 0,
         child: Row(
           children: [
             Expanded(
-              flex: 5,
+              flex: _portada == 1 ? 7 : 5,
               child: HousePanel(
                 home: widget.home,
                 alAjustes: () => abrirAjustes(context, widget.home, widget.alDesconectar),
@@ -564,8 +635,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         setState(() => _pestanaTablet = i);
                       },
                       children: [
-                        if (estancia != null) EstanciaPanel(home: widget.home, area: estancia),
-                        RoomsTab(home: widget.home),
+                        if (vista != null)
+                          PanelEstancia(home: widget.home, vivienda: viva!, estancia: vista)
+                        else if (estancia != null)
+                          EstanciaPanel(home: widget.home, area: estancia),
+                        RoomsTab(home: widget.home, alElegir: () => _paginasTablet.animateToPage(0, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic)),
                         ScenesTab(home: widget.home),
                       ],
                     ),

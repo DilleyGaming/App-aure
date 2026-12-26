@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -5,6 +7,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'acento.dart';
 import 'alertas.dart';
 import 'atajos.dart';
+import 'casa_viva/estancia_viva.dart';
+import 'casa_viva/paquete.dart';
+import 'casa_viva/vivienda.dart';
 import 'casas.dart';
 import 'dispositivo.dart';
 import 'pantalla.dart';
@@ -47,6 +52,7 @@ class AureApp extends StatelessWidget {
             PointerDeviceKind.touch,
             PointerDeviceKind.mouse,
             PointerDeviceKind.stylus,
+            PointerDeviceKind.unknown,
             PointerDeviceKind.trackpad,
           },
         ),
@@ -118,7 +124,7 @@ class _RaizState extends State<Raiz> {
   bool _cargando = true;
   bool _logoTerminado = false;
   bool _verBienvenida = false;
-  String _url = 'http://192.168.1.155';
+  String _url = 'http://192.168.1.136';
   String _urlFuera = '';
   String? _errorInicial;
 
@@ -128,10 +134,29 @@ class _RaizState extends State<Raiz> {
   @override
   void initState() {
     super.initState();
+    Viviendas.i.addListener(_casaDibujada);
+    Muestra.abrir = _muestra;
     _arrancar();
   }
 
+  /// Tu casa, mientras se enseña la de muestra.
+  HaHome? _miCasa;
+
+  void _casaDibujada() {
+    if (mounted && _casa != null) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Viviendas.i.removeListener(_casaDibujada);
+    Muestra.abrir = null;
+    Muestra.volver = null;
+    super.dispose();
+  }
+
   Future<void> _arrancar() async {
+    await Viviendas.i.cargar();
+    unawaited(Capas.i.preparar());
     await I18n.i.cargar();
     await PerfilStore.i.cargar();
     await AcentoStore.i.cargar();
@@ -174,6 +199,7 @@ class _RaizState extends State<Raiz> {
       );
       casa.soloAreas = invitado?.$2;
       await casa.start();
+      await Viviendas.i.abrir(casa);
       _casa = casa;
       // Casas guardadas de versiones anteriores: la actual pasa a la lista.
       if (CasasStore.i.actual == null) {
@@ -188,6 +214,22 @@ class _RaizState extends State<Raiz> {
       }
     }
     if (mounted) setState(() => _cargando = false);
+  }
+
+  /// Casa de muestra: funciona entera sin conexión y no guarda nada.
+  Future<void> _muestra(String id) async {
+    final v = Viviendas.i.porId(id);
+    if (v == null) return;
+    final casa = casaDeMuestra(v);
+    await casa.start();
+    if (!mounted) return;
+    // Tu casa se queda conectada detrás: al volver no hay que entrar otra vez.
+    if (_casa != null && _casa is! CasaDeMuestra) _miCasa = _casa;
+    Viviendas.i.cerrar();
+    Reposo.i.detener();
+    Muestra.volver = _miCasa == null ? null : _desconectar;
+    DispositivoStore.i.paraMuestra(MediaQuery.sizeOf(context).shortestSide >= 600);
+    setState(() => _casa = casa);
   }
 
   Future<String?> _conectar(DatosConexion d) async {
@@ -227,6 +269,7 @@ class _RaizState extends State<Raiz> {
       casa.dispose();
       return error ?? t('conectar.fallo');
     }
+    await Viviendas.i.abrir(casa);
     await Sesion.guardarDirecciones(direcciones.first, direcciones.length > 1 ? direcciones[1] : '');
     if (conToken) {
       await _almacen.write(key: 'token', value: d.token.trim());
@@ -301,6 +344,7 @@ class _RaizState extends State<Raiz> {
       renovar: r == null ? null : (base) => Sesion.renovar(base, r),
     );
     await casa.start();
+    await Viviendas.i.abrir(casa);
     if (!mounted) return;
     setState(() {
       _url = destino!.casa;
@@ -311,6 +355,21 @@ class _RaizState extends State<Raiz> {
   }
 
   Future<void> _desconectar() async {
+    if (_casa is CasaDeMuestra) {
+      final casa = _casa;
+      Reposo.i.detener();
+      DispositivoStore.i.finMuestra();
+      final mia = _miCasa;
+      _miCasa = null;
+      Muestra.volver = null;
+      if (mia != null) await Viviendas.i.abrir(mia);
+      if (!mounted) return;
+      setState(() => _casa = mia);
+      Future<void>.delayed(const Duration(milliseconds: 900), () => casa?.dispose());
+      return;
+    }
+    // La copia de sus habitaciones no se queda en este móvil.
+    if (_casa != null) PaqueteCasa.olvidar(_casa!);
     // Si hay más casas en este móvil, quitamos esta y abrimos la siguiente.
     final actual = CasasStore.i.activa;
     if (actual != null) await CasasStore.i.olvidar(actual);
@@ -321,6 +380,7 @@ class _RaizState extends State<Raiz> {
     final casa = _casa;
     Reposo.i.detener();
     setState(() => _casa = null);
+    Viviendas.i.cerrar();
     // Esperamos a que termine la transición antes de cerrar la conexión.
     Future<void>.delayed(const Duration(milliseconds: 900), () => casa?.dispose());
     await _olvidarSesion();
@@ -369,6 +429,7 @@ class _RaizState extends State<Raiz> {
       pantalla = ConnectScreen(
         key: ValueKey(_anadiendo ? 'anadir' : 'conectar'),
         alConectar: _conectar,
+        alMuestra: _anadiendo ? null : _muestra,
         urlInicial: _url,
         urlFueraInicial: _urlFuera,
         errorInicial: _errorInicial,
@@ -382,7 +443,8 @@ class _RaizState extends State<Raiz> {
       );
     } else {
       pantalla = Shell(
-        key: ObjectKey(_casa),
+        // Si llega un dibujo nuevo de la casa, la pantalla se rehace con él.
+        key: ValueKey((identityHashCode(_casa), Viviendas.i.vez)),
         home: _casa!,
         alDesconectar: _desconectar,
       );

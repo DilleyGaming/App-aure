@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../costumbres.dart';
@@ -214,6 +215,18 @@ class HaHome extends ChangeNotifier {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
       };
+
+  /// Un archivo de Medios de la casa (con la sesión de esta persona). Null si no hay conexión.
+  Future<http.Response?> traerMedio(String nombre, {String? siCambiaDesde}) async {
+    try {
+      return await _clienteHttp.get(Uri.parse('$baseUrl/media/local/$nombre'), headers: {
+        'Authorization': 'Bearer $token',
+        if (siCambiaDesde != null) 'If-Modified-Since': siCambiaDesde,
+      }).timeout(const Duration(seconds: 25));
+    } catch (_) {
+      return null;
+    }
+  }
 
   // ---------- Conexión ----------
 
@@ -590,7 +603,18 @@ class HaHome extends ChangeNotifier {
     return lista;
   }
 
-  List<HaEntity> inArea(String? areaId) => devices.where((e) => areaOf(e.id) == areaId).toList();
+  /// Aparatos de una estancia. Una misma tele puede aparecer varias veces en la casa (Chromecast, DLNA,
+  /// música…): se enseña una sola, la que sabe de verdad si está encendida.
+  List<HaEntity> inArea(String? areaId) {
+    final lista = devices.where((e) => areaOf(e.id) == areaId).toList();
+    lista.removeWhere((e) {
+      final mando = mandoDe(e.id);
+      if (mando == null) return false;
+      final buena = teleDelMando(entities[mando]!);
+      return buena != null && buena.id != e.id && mandoDe(buena.id) == mando;
+    });
+    return lista;
+  }
 
   /// Puntos de voz de una estancia (satélites de voz de Home Assistant).
   List<HaEntity> satelitesEn(String? areaId) => entities.values
@@ -635,14 +659,18 @@ class HaHome extends ChangeNotifier {
 
   List<HaEntity> get scenes => entities.values.where((e) => e.domain == 'scene').toList();
 
-  int get lightsOn => lights.where((e) => e.isOn).length;
+  /// Los grupos no se cuentan: ya se cuentan sus focos.
+  int get lightsOn => lights.where((e) => e.isOn && e.attributes['entity_id'] is! List).length;
 
   int get playing => devices.where((e) => e.domain == 'media_player' && e.state == 'playing').length;
+
+  static final _noEsDentro = RegExp(r'piscina|pool|spa\b|jacuzzi|hidromasaje|agua|water|bodega|wine|cellar|sauna|acs|termo');
 
   double? get insideTemp {
     for (final e in devices) {
       final temp = e.attributes['current_temperature'];
-      if (e.domain == 'climate' && temp is num) return temp.toDouble();
+      // El agua de la piscina o la bodega no son la temperatura de la casa.
+      if (e.domain == 'climate' && temp is num && !_noEsDentro.hasMatch('${e.id} ${e.name}'.toLowerCase())) return temp.toDouble();
     }
     return null;
   }
@@ -654,7 +682,15 @@ class HaHome extends ChangeNotifier {
     return null;
   }
 
-  int get persianasAbiertas => devices.where((e) => e.domain == 'cover' && e.state == 'open').length;
+  static const _puertas = {'garage', 'gate', 'door'};
+
+  int get persianasAbiertas =>
+      devices.where((e) => e.domain == 'cover' && e.state == 'open' && !_puertas.contains(e.attributes['device_class'])).length;
+
+  /// Garaje, portón o puertas que se han quedado abiertos.
+  List<HaEntity> get accesosAbiertos => devices
+      .where((e) => (e.domain == 'cover' && e.state == 'open' && _puertas.contains(e.attributes['device_class'])) || (e.domain == 'lock' && e.state == 'unlocked'))
+      .toList();
 
   /// Eventos de hoy de todos los calendarios de la casa.
   Future<List<Evento>> eventosHoy() async {
@@ -825,6 +861,11 @@ class HaHome extends ChangeNotifier {
     Map<String, dynamic> data, {
     Map<String, HaEntity>? estadoAnterior,
   }) async {
+    if ({'turn_on', 'turn_off', 'toggle'}.contains(service) && {'media_player', 'homeassistant'}.contains(domain)) {
+      final pedido = data['entity_id'];
+      final mando = pedido is String ? mandoDe(pedido) : null;
+      if (mando != null) return this.service('remote', service, {'entity_id': mando}, estadoAnterior: estadoAnterior);
+    }
     final objetivo = data['entity_id'];
     if (objetivo is String) Uso.i.anotar(objetivo);
 
@@ -894,10 +935,29 @@ class HaHome extends ChangeNotifier {
     return mejor;
   }
 
+  /// El mando que enciende y apaga ese reproductor, si es una tele que lo tiene.
+  /// Encender una tele por Chromecast abre la pantalla azul de Home Assistant en vez de encenderla.
+  String? mandoDe(String id) {
+    if (!id.startsWith('media_player.')) return null;
+    final nombre = id.split('.').last;
+    for (final e in entities.values) {
+      if (e.domain != 'remote' || e.state == 'unavailable') continue;
+      if (nombre == e.id.split('.').last || nombre.startsWith('${e.id.split('.').last}_')) return e.id;
+    }
+    return null;
+  }
+
   /// La tele que va con ese mando (la misma, vista como reproductor).
   HaEntity? teleDelMando(HaEntity mando) {
     final base = mando.id.split('.').last;
     final candidatos = entities.values.where((e) => e.domain == 'media_player' && e.state != 'unavailable').toList();
+    // La del mismo aparato que el mando es la buena.
+    final aparato = _dispositivoDe[mando.id];
+    if (aparato != null) {
+      for (final e in candidatos) {
+        if (_dispositivoDe[e.id] == aparato) return e;
+      }
+    }
     for (final e in candidatos) {
       if (e.id.split('.').last.startsWith(base) && !e.name.contains('(Cast)') && e.id != 'media_player.$base') return e;
     }
@@ -2086,4 +2146,332 @@ class Detalle {
   final String titulo;
   final String texto;
   final DateTime cuando;
+}
+
+/// Casa de muestra: responde como una de verdad, pero todo ocurre dentro del móvil.
+/// Sirve para enseñar Auré sin conexión y para ver una casa antes de instalarla.
+class CasaDeMuestra extends HaHome {
+  CasaDeMuestra(this.muestra, this.estancias, {this.extras = const [], this.inicio = const {}, this.focos = const {}})
+      : super(const ['http://muestra.aure.invalid'], 'muestra');
+
+  final String muestra;
+
+  /// (id de la estancia, nombre, [(entidad, nombre)])
+  final List<(String, String, List<(String, String)>)> estancias;
+
+  /// Aparatos que no salen en las imágenes: {area, id, nombre, estado, datos}.
+  final List<Map<String, dynamic>> extras;
+
+  /// Cómo empieza cada luz: {nivel: 0-100, k: kelvin o hs: [tono, saturación]}. Las que no están, apagadas.
+  final Map<String, Map<String, dynamic>> inicio;
+
+  /// Luces que en realidad son un grupo de focos.
+  final Map<String, int> focos;
+  Timer? _temporizador;
+
+  void _poner(String id, String nombre, String estado, String? area, [Map<String, dynamic> datos = const {}]) {
+    entities[id] = HaEntity(id, estado, {'friendly_name': nombre, ...datos});
+    if (area != null) _areaDirecta[id] = area;
+  }
+
+  static const _luz = {
+    'supported_color_modes': ['hs', 'color_temp'],
+    'min_color_temp_kelvin': 2200,
+    'max_color_temp_kelvin': 6500,
+  };
+
+  @override
+  Future<void> start() async {
+    nombreCasa = estancias.length > 5 ? 'Villa' : t('viva.verMiCasa');
+    esAdmin = true;
+    primeroLocal = true;
+    areas = [for (final (id, nombre, _) in estancias) HaArea(id, nombre)];
+    var n = 0;
+    for (final (area, _, aparatos) in estancias) {
+      for (final (id, nombre) in aparatos) {
+        final dominio = id.split('.').first;
+        if (dominio == 'light' && extras.isNotEmpty) {
+          _luzDeVilla(id, nombre, area);
+        } else if (dominio == 'light') {
+          final si = estancias.length < 5 || n % 5 != 3;
+          final azul = id == 'light.luz_dormitorio';
+          _poner(id, nombre, si ? 'on' : 'off', area, {
+            ..._luz,
+            if (si) 'brightness': azul ? 200 : 165,
+            if (azul) ...{'color_mode': 'hs', 'hs_color': [220.0, 92.0], 'rgb_color': [20, 93, 255]} else ...{'color_mode': 'color_temp', 'color_temp_kelvin': 2700},
+          });
+          n++;
+        } else if (dominio == 'remote') {
+          _poner(id, nombre, inicio.containsKey(id) ? 'on' : 'off', area, {'current_activity': 'com.google.android.apps.tv.launcherx'});
+        } else if (dominio == 'media_player') {
+          _poner(id, nombre, 'off', area, {'supported_features': 152463, 'volume_level': .3});
+        } else {
+          _poner(id, nombre, inicio.containsKey(id) ? 'on' : 'off', area);
+        }
+      }
+    }
+    for (final x in extras) {
+      _poner(x['id'] as String, t(x['nombre'] as String), x['estado'] as String? ?? 'off', x['area'] as String?, Map<String, dynamic>.from(x['datos'] as Map? ?? const {}));
+    }
+    final primera = estancias.first.$1;
+    if (extras.isEmpty) _poner('climate.muestra', t('viva.climaMuestra'), 'heat', primera, {
+      'current_temperature': 21.4,
+      'temperature': 21.5,
+      'min_temp': 16,
+      'max_temp': 28,
+      'hvac_modes': ['off', 'heat', 'cool'],
+      'hvac_action': 'idle',
+    });
+    if (extras.isEmpty) _poner('cover.muestra', t('viva.persianaMuestra'), 'open', primera, {'current_position': 100, 'supported_features': 15});
+    _poner('weather.muestra', 'Casa', 'sunny', null, {'temperature': 17.0});
+    _poner('script.aure_aire_caliente', 'Aire caliente', 'off', null);
+    status = HaStatus.connected;
+    _avisar();
+  }
+
+  static List<int> _deHs(List<dynamic> hs) {
+    final h = (hs[0] as num).toDouble() / 60, s = (hs[1] as num).toDouble() / 100;
+    double f(double n) {
+      final q = (n + h) % 6;
+      final m = [q, 4 - q, 1.0].reduce((a, b) => a < b ? a : b);
+      return 1 - s * (m < 0 ? 0 : m);
+    }
+
+    return [for (final n in [5.0, 3.0, 1.0]) (f(n) * 255).round()];
+  }
+
+  void _luzDeVilla(String id, String nombre, String area) {
+    final x = inicio[id];
+    final nivel = (x?['nivel'] as num?)?.toDouble() ?? 0;
+    final hs = x?['hs'] as List?;
+    final datos = <String, dynamic>{
+      ..._luz,
+      if (nivel > 0) 'brightness': (nivel * 2.55).round(),
+      if (hs != null) ...{'color_mode': 'hs', 'hs_color': hs, 'rgb_color': _deHs(hs)} else ...{'color_mode': 'color_temp', 'color_temp_kelvin': (x?['k'] as num?)?.toInt() ?? 2900},
+    };
+    final n = focos[id] ?? 0;
+    final hijos = [for (var i = 1; i <= n; i++) '${id}_$i'];
+    _poner(id, nombre, nivel > 0 ? 'on' : 'off', area, {...datos, if (n > 1) 'entity_id': hijos});
+    // Los focos no tienen habitación propia: se ven al abrir su grupo.
+    if (n > 1) {
+      for (final (i, h) in hijos.indexed) {
+        _poner(h, '$nombre ${i + 1}', nivel > 0 ? 'on' : 'off', null, datos);
+      }
+    }
+  }
+
+  /// Un grupo manda en sus focos, y sus focos dicen cómo está el grupo.
+  void _acompasar(String id) {
+    final e = entities[id];
+    if (e == null) return;
+    final hijos = e.attributes['entity_id'];
+    if (hijos is List) {
+      for (final h in hijos) {
+        final f = entities[h];
+        if (f != null) entities[f.id] = HaEntity(f.id, e.state, {...e.attributes, 'friendly_name': f.name}..remove('entity_id'));
+      }
+      return;
+    }
+    final padre = id.replaceFirst(RegExp(r'_\d+$'), '');
+    final p = padre == id ? null : entities[padre];
+    if (p?.attributes['entity_id'] is! List) return;
+    final on = [for (final h in p!.attributes['entity_id'] as List) if (entities[h]?.isOn ?? false) entities[h]!];
+    if (on.isEmpty) {
+      _cambiar(padre, 'off');
+    } else {
+      final media = on.map((x) => x.brightness).reduce((a, b) => a + b) / on.length;
+      _cambiar(padre, 'on', {'brightness': (media * 255).round()});
+    }
+  }
+
+  /// Las cámaras de la villa enseñan su vista de día o de noche.
+  @override
+  Future<Uint8List?> fotoCamara(String id) async {
+    final h = DateTime.now().hour;
+    final nombre = '${id.split('_').last}-${h >= 8 && h < 18 ? 'dia' : 'noche'}';
+    try {
+      return (await rootBundle.load('assets/casa/camaras/$nombre.jpg')).buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> renovarSiNecesario() async => true;
+
+  @override
+  Future<List<Evento>> eventosHoy() async => const [];
+
+  bool _esFoco(HaEntity e) {
+    final padre = e.id.replaceFirst(RegExp(r'_\d+$'), '');
+    return padre != e.id && entities[padre]?.attributes['entity_id'] is List;
+  }
+
+  @override
+  List<HaEntity> get devices => super.devices.where((e) => !_esFoco(e)).toList();
+
+  @override
+  int get lightsOn => entities.values.where((e) => e.domain == 'light' && e.isOn && !_esFoco(e)).length;
+
+  List<String> get _teles => entities.keys.where((k) => k.startsWith('remote.')).toList();
+
+  void _cambiar(String id, String estado, [Map<String, dynamic> datos = const {}]) {
+    final e = entities[id];
+    if (e != null) entities[id] = HaEntity(id, estado, {...e.attributes, ...datos});
+  }
+
+  @override
+  Future<bool> service(String domain, String service, Map<String, dynamic> data, {Map<String, HaEntity>? estadoAnterior}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final ids = service == 'turn_on' && domain == 'script' ? [data['entity_id'] as String] : _idsObjetivo(data['entity_id']);
+    for (final id in ids) {
+      final e = entities[id];
+      if (e == null) continue;
+      switch (e.domain) {
+        case 'script':
+          _temporizador?.cancel();
+          for (final x in entities.keys.where((k) => k.startsWith('switch.') && extras.isEmpty).toList()) {
+            if (service == 'turn_on') {
+              _cambiar(x, 'on');
+              final min = ((data['variables'] as Map?)?['minutos'] as num?)?.toInt() ?? 20;
+              _temporizador = Timer(Duration(minutes: min), () {
+                _cambiar(x, 'off');
+                _avisar();
+              });
+            }
+          }
+        case 'light':
+          if (service == 'turn_off' || (service == 'toggle' && e.isOn)) {
+            _cambiar(id, 'off');
+          } else {
+            final pct = data['brightness_pct'] as num?;
+            final hs = data['hs_color'], k = data['color_temp_kelvin'] as num?;
+            List<int>? rgb;
+            if (hs is List) {
+              rgb = _deHs(hs);
+            }
+            final antes = Map<String, dynamic>.of(e.attributes);
+            if (k != null) antes.removeWhere((c, _) => c == 'hs_color' || c == 'rgb_color');
+            entities[id] = HaEntity(id, 'on', {
+              ...antes,
+              'brightness': pct == null ? (e.attributes['brightness'] ?? 190) : (pct * 2.55).round(),
+              if (rgb != null) ...{'color_mode': 'hs', 'hs_color': hs, 'rgb_color': rgb},
+              if (k != null) ...{'color_mode': 'color_temp', 'color_temp_kelvin': k},
+            });
+          }
+          _acompasar(id);
+        case 'lock':
+          _cambiar(id, service == 'lock' ? 'locked' : 'unlocked');
+        case 'alarm_control_panel':
+          _cambiar(id, service == 'alarm_disarm' ? 'disarmed' : 'armed_home');
+        case 'remote':
+          if (service == 'send_command') break;
+          final app = data['activity'] as String?;
+          final si = service == 'turn_on' || (service == 'toggle' && !e.isOn);
+          _cambiar(id, si ? 'on' : 'off', {'current_activity': app ?? (si && !e.isOn ? 'com.google.android.apps.tv.launcherx' : e.attributes['current_activity'])});
+        case 'media_player':
+          _cambiar(id, switch (service) { 'turn_off' => 'off', 'media_pause' => 'paused', 'media_play' || 'media_play_pause' => 'playing', 'turn_on' => 'idle', _ => e.state },
+              {if (data['volume_level'] != null) 'volume_level': data['volume_level']});
+        case 'cover':
+          final p = data['position'] as num?;
+          final abierta = p != null ? p > 0 : service.startsWith('open');
+          _cambiar(id, abierta ? 'open' : 'closed', {'current_position': p ?? (abierta ? 100 : 0)});
+        case 'climate':
+          _cambiar(id, (data['hvac_mode'] as String?) ?? e.state, {if (data['temperature'] != null) 'temperature': data['temperature']});
+        default:
+          _cambiar(id, service == 'turn_on' ? 'on' : service == 'turn_off' ? 'off' : (e.isOn ? 'off' : 'on'));
+      }
+    }
+    _avisar();
+    return true;
+  }
+
+  @override
+  Future<bool> ya(String domain, String service, Map<String, dynamic> data) => this.service(domain, service, data);
+
+  @override
+  Future<bool> guardarScript(String id, Map<String, dynamic> config) async => true;
+
+  /// Entiende lo básico, para poder hablarle también en la casa de muestra.
+  @override
+  Future<String> talk(String texto, {void Function()? alPensar, void Function(String frase)? alFrase}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    var f = texto.toLowerCase();
+    const tildes = {'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ñ': 'n'};
+    tildes.forEach((a, b) => f = f.replaceAll(a, b));
+    String llano(String s) {
+      var r = s.toLowerCase();
+      tildes.forEach((a, b) => r = r.replaceAll(a, b));
+      return r;
+    }
+
+    bool hay(String patron) => RegExp(patron).hasMatch(f);
+    final apagar = hay(r'apag|quita|cierra|turn off|switch off|baja del todo');
+    if (hay(r'tod[oa]|everything|all the') && apagar) {
+      await service('light', 'turn_off', {'entity_id': idsOf('light')});
+      await service('switch', 'turn_off', {'entity_id': idsOf('switch')});
+      await service('remote', 'turn_off', {'entity_id': _teles});
+      ultimaFueAccion = true;
+      return t('viva.r.todo');
+    }
+    String? area;
+    for (final (id, nombre, _) in estancias) {
+      if (f.contains(llano(nombre)) || f.contains(id)) area = id;
+    }
+    if (hay(r'aire|calefact|calor|heater') && !hay(r'luz|light')) {
+      final sw = extras.isEmpty ? idsOf('switch').firstOrNull : null;
+      if (sw != null) {
+        final min = int.tryParse(RegExp(r'(\d+)\s*min').firstMatch(f)?.group(1) ?? '') ?? 20;
+        apagar ? await service('switch', 'turn_off', {'entity_id': sw}) : await service('script', 'turn_on', {'entity_id': 'script.aure_aire_caliente', 'variables': {'minutos': min}});
+        ultimaFueAccion = true;
+        return apagar ? t('viva.r.aireNo') : t('viva.r.aire', {'n': '$min'});
+      }
+    }
+    for (final (clave, app) in const [
+      ('netflix', 'https://www.netflix.com'),
+      ('youtube', 'https://www.youtube.com'),
+      ('spotify', 'spotify://'),
+      ('disney', 'https://www.disneyplus.com'),
+      ('prime', 'https://app.primevideo.com'),
+    ]) {
+      if (f.contains(clave) && !apagar && _teles.isNotEmpty) {
+        await service('remote', 'turn_on', {'entity_id': _teles, 'activity': app});
+        ultimaFueAccion = true;
+        return t('viva.r.tele');
+      }
+    }
+    if (hay(r'\btele\b|television|\btv\b') && !hay(r'luz|light|color|azul|roj|verde|calid|blanc|%')) {
+      await service('remote', apagar ? 'turn_off' : 'turn_on', {'entity_id': _teles});
+      ultimaFueAccion = true;
+      return apagar ? t('viva.r.teleNo') : t('viva.r.tele');
+    }
+    if (area == null && hay(r'\btele\b')) area = estancias.first.$1;
+    final luces = [for (final e in area == null ? lights : inArea(area)) if (e.domain == 'light') e.id];
+    if (luces.isEmpty) return t('viva.r.prueba');
+    if (apagar) {
+      await service('light', 'turn_off', {'entity_id': luces});
+      ultimaFueAccion = true;
+      return t('viva.r.luzNo', {'h': areaName(area) ?? t('viva.r.casa')});
+    }
+    final datos = <String, dynamic>{};
+    for (final (p, h, s) in const [(r'azul|blue', 220.0, 92.0), (r'roj|red', 4.0, 95.0), (r'verde|green', 140.0, 80.0), (r'violeta|morad|lila|purple', 264.0, 85.0), (r'naranja|orange', 24.0, 92.0), (r'rosa|pink', 330.0, 70.0)]) {
+      if (hay(p)) datos['hs_color'] = [h, s];
+    }
+    if (hay(r'calid|warm')) datos['color_temp_kelvin'] = 2700;
+    if (hay(r'blanc|fria|white|cool')) datos['color_temp_kelvin'] = 5500;
+    final pct = int.tryParse(RegExp(r'(\d+)\s*(%|por ciento|percent)').firstMatch(f)?.group(1) ?? '');
+    if (pct != null) datos['brightness_pct'] = pct.clamp(1, 100);
+    if (pct == null && hay(r'baja|dim')) datos['brightness_pct'] = 25;
+    if (pct == null && hay(r'sube|brighter')) datos['brightness_pct'] = 90;
+    if (datos.isEmpty && !hay(r'encien|pon|luz|light|on\b')) return t('viva.r.prueba');
+    await service('light', 'turn_on', {'entity_id': luces, ...datos});
+    ultimaFueAccion = true;
+    return t('viva.r.luz', {'h': areaName(area) ?? t('viva.r.casa')});
+  }
+
+  @override
+  void dispose() {
+    _temporizador?.cancel();
+    super.dispose();
+  }
 }

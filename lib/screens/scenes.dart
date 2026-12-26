@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../casa_viva/modos.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
 import '../perfil.dart';
@@ -173,25 +174,25 @@ class _SceneCardState extends State<SceneCard> {
           color: _activa ? const Color(0xFF221F19) : AureColors.panel,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Icon(e.icono, color: AureColors.dorado, size: 22),
-                const Spacer(),
-                AnimatedOpacity(
-                  opacity: _activa ? 1 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  child: const Icon(Icons.check, color: AureColors.dorado, size: 18),
-                ),
-              ],
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: Icon(_activa ? Icons.check : e.icono, key: ValueKey(_activa), color: AureColors.dorado, size: 26),
             ),
-            SizedBox(height: widget.compacta ? 14 : 22),
-            Text(t(e.claveTitulo), style: serif(widget.compacta ? 18 : 22)),
+            SizedBox(height: widget.compacta ? 10 : 14),
+            Text(
+              t(e.claveTitulo),
+              textAlign: TextAlign.center,
+              maxLines: widget.compacta ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: serif(widget.compacta ? 18 : 20),
+            ),
             const SizedBox(height: 4),
             Text(
               t(e.claveDetalle),
+              textAlign: TextAlign.center,
               style: sans(12.5, color: AureColors.gris),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -299,7 +300,7 @@ class ScenesTab extends StatelessWidget {
           children: [
             Encabezado(t('nav.escenas'), subtitulo: t('esc.subtitulo')),
             const SizedBox(height: 6),
-            Text(t('esc.mantener'), style: sans(13, color: AureColors.grisOscuro)),
+            Text(t('esc.mantener'), textAlign: TextAlign.center, style: sans(13, color: AureColors.gris)),
             const SizedBox(height: 18),
             LayoutBuilder(
               builder: (context, c) {
@@ -309,17 +310,17 @@ class ScenesTab extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    for (final e in escenasAure)
-                      SizedBox(width: ancho, child: SceneCard(escena: e, home: home)),
+                    for (final e in escenasDe(home))
+                      SizedBox(width: ancho, height: 172, child: SceneCard(escena: e, home: home)),
                   ],
                 );
               },
             ),
             const SizedBox(height: 32),
-            Text(t('esc.tuyas'), style: serif(22)),
+            Text(t('esc.tuyas'), textAlign: TextAlign.center, style: serif(22)),
             if (propias.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(t('esc.mantenerBorrar'), style: sans(13, color: AureColors.grisOscuro)),
+              Text(t('esc.mantenerBorrar'), textAlign: TextAlign.center, style: sans(13, color: AureColors.gris)),
             ],
             const SizedBox(height: 12),
             if (puedeCrear)

@@ -236,6 +236,10 @@ def windows():
     if os.path.exists(cm):
         s = leer(cm)
         s = re.sub(r'set\(BINARY_NAME "[^"]*"\)', 'set(BINARY_NAME "Aure")', s, count=1)
+        # El compilador nuevo de Microsoft rechaza las corrutinas antiguas que usa local_auth_windows.
+        silencio = "add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
+        if silencio not in s:
+            s = re.sub(r"(project\([^)]*\)\n)", lambda m: m.group(1) + silencio + "\n", s, count=1)
         escribir(cm, s)
         print("windows/CMakeLists.txt listo")
     mc = ruta("windows", "runner", "main.cpp")

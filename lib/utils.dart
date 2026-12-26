@@ -70,7 +70,9 @@ String resumenDia(HaHome h, List<Evento> eventos) {
     partes.add(t('brief.eventos', {'lista': lista}));
   }
   final abiertas = h.persianasAbiertas;
-  if (abiertas > 0) partes.add(t('brief.persianas', {'n': '$abiertas'}));
+  if (abiertas > 0) partes.add(abiertas == 1 ? t('brief.unaPersiana') : t('brief.persianas', {'n': '$abiertas'}));
+  final accesos = h.accesosAbiertos;
+  if (accesos.isNotEmpty) partes.add(t('brief.accesos', {'n': accesos.map((e) => e.name).join(', ')}));
   if (h.playing > 0) partes.add(t('brief.musica'));
   return partes.join(' ');
 }

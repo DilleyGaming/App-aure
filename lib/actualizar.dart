@@ -28,6 +28,7 @@ class Actualizar {
     try {
       if (!Platform.isAndroid) return 'ultima';
       final info = await PackageInfo.fromPlatform();
+      if (info.packageName.endsWith('.nueva')) return 'ultima';
       final actual = int.tryParse(info.buildNumber) ?? 0;
       // Sin caché, para ver la última al momento.
       final res = await http

@@ -55,7 +55,7 @@ class PerfilStore extends ChangeNotifier {
   /// Nombre de la persona: su apodo, la elegida en este dispositivo o la del usuario conectado.
   String nombre(HaHome home) => apodo ?? _depila(_elegido ?? home.usuarioNombre ?? '');
 
-  /// "Dani Pérez Molina" → "Dani": el saludo suena más cercano solo con el nombre de pila.
+  /// "Ana García López" → "Ana": el saludo suena más cercano solo con el nombre de pila.
   static String _depila(String completo) {
     final partes = completo.trim().split(RegExp(r'\s+'));
     return partes.isEmpty ? '' : partes.first;

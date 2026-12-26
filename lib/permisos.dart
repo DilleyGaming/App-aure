@@ -151,9 +151,12 @@ class PermisosStore extends ChangeNotifier {
   Timer? _limpieza;
 
   Future<void> conectar(HaHome home) async {
+    desconectar();
     _home = home;
     home.escucharEventos(_alEvento);
     await _cargar();
+    if (_home != home) return;
+    _limpieza?.cancel();
     _limpieza = Timer.periodic(const Duration(seconds: 15), (_) => _quitarCaducados());
     // El propietario instala en Home Assistant los scripts que piden el permiso.
     unawaited(_instalarCuandoSeaAdmin(home));

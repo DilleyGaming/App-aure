@@ -59,6 +59,24 @@ class DispositivoStore extends ChangeNotifier {
     }
   }
 
+  /// En la casa de muestra se entra directo, sin preguntar y sin guardar nada.
+  bool _deMuestra = false;
+
+  void paraMuestra(bool grande) {
+    if (configurado) return;
+    _deMuestra = true;
+    modo = grande ? ModoDispositivo.tablet : ModoDispositivo.movil;
+    reposoEnTablet = grande;
+    configurado = true;
+  }
+
+  void finMuestra() {
+    if (!_deMuestra) return;
+    _deMuestra = false;
+    configurado = false;
+    reposoEnTablet = false;
+  }
+
   Future<void> cambiarReposoEnTablet(bool valor) async {
     reposoEnTablet = valor;
     notifyListeners();

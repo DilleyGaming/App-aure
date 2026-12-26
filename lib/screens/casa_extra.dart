@@ -111,13 +111,13 @@ class AccesosCasa extends StatelessWidget {
               onTap();
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
               decoration: aureCard(radius: 18),
               child: Column(
                 children: [
                   Icon(icono, color: AureColors.dorado, size: 22),
                   const SizedBox(height: 8),
-                  Text(texto, style: sans(13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(texto, style: sans(13), maxLines: 1)),
                 ],
               ),
             ),

@@ -182,12 +182,12 @@ class Encabezado extends StatelessWidget {
       children: [
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: accion == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              Text(titulo, style: serif(30)),
+              Text(titulo, style: serif(32), textAlign: accion == null ? TextAlign.center : null),
               if (subtitulo != null) ...[
                 const SizedBox(height: 4),
-                Text(subtitulo!, style: sans(14, color: AureColors.gris)),
+                Text(subtitulo!, style: sans(14, color: AureColors.gris), textAlign: accion == null ? TextAlign.center : null),
               ],
             ],
           ),

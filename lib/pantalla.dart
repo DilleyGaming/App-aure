@@ -15,7 +15,11 @@ class PantallaStore extends ChangeNotifier {
   /// Brillo durante la noche (0,4 = muy tenue · 1 = normal).
   double brilloNoche = 0.8;
 
+  /// Reloj de reposo: hilos de seda (de serie) o el reloj clásico de Auré.
+  bool relojSeda = true;
+
   Future<void> cargar() async {
+    relojSeda = (await _almacen.read(key: 'reloj_reposo')) != 'clasico';
     modoNoche = (await _almacen.read(key: 'modo_noche')) == '1';
     brilloNoche = double.tryParse(await _almacen.read(key: 'brillo_noche') ?? '') ?? 0.8;
   }
@@ -24,6 +28,12 @@ class PantallaStore extends ChangeNotifier {
     modoNoche = valor;
     notifyListeners();
     await _almacen.write(key: 'modo_noche', value: valor ? '1' : '0');
+  }
+
+  Future<void> cambiarReloj(bool seda) async {
+    relojSeda = seda;
+    notifyListeners();
+    await _almacen.write(key: 'reloj_reposo', value: seda ? 'seda' : 'clasico');
   }
 
   Future<void> cambiarBrillo(double valor) async {

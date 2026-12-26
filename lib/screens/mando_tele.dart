@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../acento.dart';
+import '../casa_viva/tele.dart';
 import '../ha/ha_home.dart';
 import '../i18n.dart';
 import '../perfil.dart';
@@ -38,13 +40,24 @@ String nombreAppTele(String? paquete) {
     'com.google.android.youtube.tvkids': 'YouTube Kids',
     'com.amazon.amazonvideo.livingroom': 'Prime Video',
     'com.disney.disneyplus': 'Disney+',
-    'com.wbd.stream': 'Max',
-    'com.hbo.hbonow': 'Max',
+    'com.wbd.stream': 'HBO Max',
+    'com.hbo.hbonow': 'HBO Max',
     'com.spotify.tv.android': 'Spotify',
     'es.plus.yomvi': 'Movistar Plus+',
     'com.apple.atve.androidtv.appletv': 'Apple TV',
     'com.google.android.tvlauncher': 'Inicio',
     'com.google.android.apps.tv.launcherx': 'Inicio',
+    'com.google.android.backdrop': 'Inicio',
+    'com.google.android.apps.tv.dreamx': 'Inicio',
+    'com.android.tv.settings': 'Ajustes',
+    'com.google.android.apps.mediashell': '',
+    'com.google.android.youtube.tvmusic': 'YouTube Music',
+    'com.disney.disneyplus.tv': 'Disney+',
+    'tv.accedo.mitele_xdk': 'Mediaset',
+    'com.skyshowtime.skyshowtime.google': 'SkyShowtime',
+    'com.filmin.androidtv': 'Filmin',
+    'tv.pluto.android': 'Pluto TV',
+    'com.sony.dtv.tvplayer': 'TV',
     'com.sony.dtv.tvx': 'TV',
     'com.plexapp.android': 'Plex',
     'com.twitch.android.app': 'Twitch',
@@ -56,7 +69,17 @@ String nombreAppTele(String? paquete) {
     'com.skyshowtime.skyshowtime': 'SkyShowtime',
   };
   if (conocidas.containsKey(paquete)) return conocidas[paquete]!;
+  // Las apps con nombre propio (configuradas en la casa) ya vienen bien escritas.
+  final enlace = paquete.toLowerCase();
+  for (final (clave, nombre) in const [
+    ('netflix', 'Netflix'), ('youtube', 'YouTube'), ('youtu.be', 'YouTube'), ('spotify', 'Spotify'), ('primevideo', 'Prime Video'),
+    ('disneyplus', 'Disney+'), ('atresplayer', 'Atresplayer'), ('rtve', 'RTVE Play'), ('twitch', 'Twitch'), ('dazn', 'DAZN'),
+    ('movistar', 'Movistar Plus+'), ('yomvi', 'Movistar Plus+'), ('mitele', 'Mediaset'), ('skyshowtime', 'SkyShowtime'),
+  ]) {
+    if (enlace.contains(clave)) return nombre;
+  }
   if (paquete.startsWith('http')) return '';
+  if (!paquete.contains('.')) return paquete;
   final ultimo = paquete.split('.').last;
   return ultimo.isEmpty ? paquete : ultimo[0].toUpperCase() + ultimo.substring(1);
 }
@@ -268,17 +291,20 @@ class _MandoTeleState extends State<MandoTele> {
                         key: ValueKey('$encendida$app'),
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: encendida ? AureColors.dorado : AureColors.grisOscuro,
-                              boxShadow: encendida
-                                  ? [BoxShadow(color: AureColors.dorado.withValues(alpha: 0.6), blurRadius: 8)]
-                                  : null,
+                          if (encendida && LogosTele.de(app) != null)
+                            SinFiltroAcento(child: Icon(LogosTele.de(app), size: TeleViva.deNombre(app).enLinea * .9, color: TeleViva.deNombre(app).color))
+                          else
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: encendida ? AureColors.dorado : AureColors.grisOscuro,
+                                boxShadow: encendida
+                                    ? [BoxShadow(color: AureColors.dorado.withValues(alpha: 0.6), blurRadius: 8)]
+                                    : null,
+                              ),
                             ),
-                          ),
                           const SizedBox(width: 8),
                           Text(
                             (!encendida

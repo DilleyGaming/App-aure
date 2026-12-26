@@ -1,0 +1,2884 @@
+[
+ {
+  "id": "villa",
+  "nombre": "Villa",
+  "claves": [
+   "light.villa_piscina_piscina",
+   "light.villa_salon_techo"
+  ],
+  "aspecto": 0.8,
+  "plantas": [
+   "exterior",
+   "primera",
+   "baja",
+   "sotano"
+  ],
+  "estancias": [
+   {
+    "id": "piscina",
+    "planta": "exterior",
+    "foco": [
+     0.5,
+     0.62
+    ],
+    "capas": [
+     {
+      "img": "villa/piscina-dia",
+      "esc": 1.0894,
+      "tipo": "dia",
+      "tinte": [
+       0.78,
+       0.78,
+       0.78
+      ]
+     },
+     {
+      "img": "villa/piscina-noche",
+      "esc": 0.77,
+      "tipo": "noche",
+      "tinte": [
+       0.95,
+       0.95
+      ]
+     },
+     {
+      "img": "villa/piscina-piscina",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_piscina_piscina",
+      "fuerza": 1.5,
+      "base": [
+       1.15,
+       1.15,
+       1.15
+      ],
+      "nombre": "luzv.piscina",
+      "muestra": {
+       "nivel": 80,
+       "hs": [
+        188,
+        66
+       ]
+      },
+      "miembros": 4,
+      "agua": true
+     },
+     {
+      "img": "villa/piscina-porche",
+      "esc": 0.3846,
+      "tipo": "luz",
+      "entidad": "light.villa_piscina_porche",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.porche",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      },
+      "miembros": 7
+     },
+     {
+      "img": "villa/piscina-salon",
+      "esc": 1.5275,
+      "tipo": "luz",
+      "entidad": "light.villa_piscina_salon",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.salon",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/piscina-arriba",
+      "esc": 1.2046,
+      "tipo": "luz",
+      "entidad": "light.villa_piscina_arriba",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.arriba",
+      "muestra": {
+       "nivel": 45,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/piscina-jardin",
+      "esc": 0.7598,
+      "tipo": "luz",
+      "entidad": "light.villa_piscina_jardin",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.jardin",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "miembros": 8
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_piscina_piscina",
+      0.5,
+      0.715
+     ],
+     [
+      "light.villa_piscina_salon",
+      0.42,
+      0.545
+     ],
+     [
+      "light.villa_piscina_arriba",
+      0.47,
+      0.41
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_piscina",
+      "nombre": "apv.agua",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 27.5,
+       "temperature": 28,
+       "min_temp": 16,
+       "max_temp": 34,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "switch.villa_depuradora",
+      "nombre": "apv.depuradora",
+      "estado": "on",
+      "datos": {}
+     },
+     {
+      "id": "switch.villa_riego",
+      "nombre": "apv.riego",
+      "estado": "off",
+      "datos": {}
+     },
+     {
+      "id": "camera.villa_piscina",
+      "nombre": "apv.camPiscina",
+      "estado": "idle",
+      "datos": {}
+     },
+     {
+      "id": "camera.villa_jardin",
+      "nombre": "apv.camJardin",
+      "estado": "idle",
+      "datos": {}
+     }
+    ],
+    "agua": [
+     0.217276,
+     0.123573,
+     -0.101433,
+     -0.250704,
+     -2.069301,
+     1.671749,
+     0.0,
+     1.0,
+     -0.453174,
+     14.0,
+     4.2
+    ]
+   },
+   {
+    "id": "terraza",
+    "planta": "exterior",
+    "foco": [
+     0.5,
+     0.52
+    ],
+    "capas": [
+     {
+      "img": "villa/terraza-dia",
+      "esc": 1.0406,
+      "tipo": "dia",
+      "tinte": [
+       0.78,
+       0.78,
+       0.78
+      ]
+     },
+     {
+      "img": "villa/terraza-noche",
+      "esc": 0.7247,
+      "tipo": "noche",
+      "tinte": [
+       0.95,
+       0.95
+      ]
+     },
+     {
+      "img": "villa/terraza-guirnalda",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_terraza_guirnalda",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.635,
+       0.302
+      ],
+      "nombre": "luzv.guirnalda",
+      "muestra": {
+       "nivel": 65,
+       "k": 2500
+      }
+     },
+     {
+      "img": "villa/terraza-techo",
+      "esc": 0.7541,
+      "tipo": "luz",
+      "entidad": "light.villa_terraza_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 35,
+       "k": 2900
+      },
+      "miembros": 5
+     },
+     {
+      "img": "villa/terraza-fuego",
+      "esc": 2.1,
+      "tipo": "fuego",
+      "entidad": "switch.villa_fuego",
+      "fuerza": 1.25,
+      "nombre": "luzv.fuego",
+      "muestra": {
+       "nivel": 100
+      }
+     },
+     {
+      "img": "villa/terraza-faroles",
+      "esc": 0.3358,
+      "tipo": "luz",
+      "entidad": "light.villa_terraza_faroles",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.551,
+       0.186
+      ],
+      "nombre": "luzv.faroles",
+      "muestra": {
+       "nivel": 60,
+       "k": 2300
+      },
+      "miembros": 4
+     },
+     {
+      "img": "villa/terraza-jardin",
+      "esc": 0.1763,
+      "tipo": "luz",
+      "entidad": "light.villa_terraza_jardin",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.jardin",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      },
+      "miembros": 3
+     }
+    ],
+    "puntos": [
+     [
+      "switch.villa_fuego",
+      0.5,
+      0.658
+     ],
+     [
+      "light.villa_terraza_guirnalda",
+      0.2232,
+      0.3205
+     ],
+     [
+      "light.villa_terraza_faroles",
+      -0.3817,
+      0.796
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "media_player.villa_terraza",
+      "nombre": "apv.musica",
+      "estado": "idle",
+      "datos": {
+       "supported_features": 152463,
+       "volume_level": 0.3
+      }
+     }
+    ]
+   },
+   {
+    "id": "azotea",
+    "planta": "exterior",
+    "foco": [
+     0.5,
+     0.52
+    ],
+    "capas": [
+     {
+      "img": "villa/azotea-dia",
+      "esc": 1.095,
+      "tipo": "dia",
+      "tinte": [
+       0.78,
+       0.78,
+       0.78
+      ]
+     },
+     {
+      "img": "villa/azotea-noche",
+      "esc": 0.866,
+      "tipo": "noche",
+      "tinte": [
+       0.95,
+       0.95
+      ]
+     },
+     {
+      "img": "villa/azotea-jacuzzi",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_azotea_jacuzzi",
+      "fuerza": 1.8,
+      "base": [
+       1.15,
+       1.15,
+       1.15
+      ],
+      "nombre": "luzv.jacuzzi",
+      "muestra": {
+       "nivel": 85,
+       "hs": [
+        192,
+        62
+       ]
+      },
+      "miembros": 3,
+      "agua": true
+     },
+     {
+      "img": "villa/azotea-pergola",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_azotea_pergola",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.pergola",
+      "muestra": {
+       "nivel": 45,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/azotea-suelo",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_azotea_suelo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.suelo",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/azotea-faroles",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_azotea_faroles",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.551,
+       0.186
+      ],
+      "nombre": "luzv.faroles",
+      "muestra": {
+       "nivel": 60,
+       "k": 2300
+      },
+      "miembros": 3
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_azotea_jacuzzi",
+      0.5,
+      0.6513
+     ],
+     [
+      "light.villa_azotea_pergola",
+      0.2083,
+      0.3614
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_jacuzzi",
+      "nombre": "apv.agua",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 36.5,
+       "temperature": 37,
+       "min_temp": 20,
+       "max_temp": 40,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "switch.villa_burbujas",
+      "nombre": "apv.burbujas",
+      "estado": "on",
+      "datos": {}
+     }
+    ],
+    "agua": [
+     0.340018,
+     0.5,
+     -0.415358,
+     0.0,
+     -2.301543,
+     1.57923,
+     0.0,
+     1.0,
+     -0.490698,
+     3.1999999999999997,
+     2.6999999999999997
+    ]
+   },
+   {
+    "id": "fachada",
+    "planta": "exterior",
+    "foco": [
+     0.5,
+     0.48
+    ],
+    "capas": [
+     {
+      "img": "villa/fachada-dia",
+      "esc": 1.1885,
+      "tipo": "dia",
+      "tinte": [
+       0.78,
+       0.78,
+       0.78
+      ],
+      "tapada": "villa/fachada-dia-c",
+      "escTapada": 0.9627
+     },
+     {
+      "img": "villa/fachada-noche",
+      "esc": 0.5547,
+      "tipo": "noche",
+      "tinte": [
+       0.95,
+       0.95
+      ],
+      "tapada": "villa/fachada-noche-c",
+      "escTapada": 0.2477
+     },
+     {
+      "img": "villa/fachada-entrada",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_fachada_entrada",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.entrada",
+      "muestra": {
+       "nivel": 70,
+       "k": 2900
+      },
+      "miembros": 2,
+      "tapada": "villa/fachada-entrada-c",
+      "escTapada": 0.1467
+     },
+     {
+      "img": "villa/fachada-camino",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_fachada_camino",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.camino",
+      "muestra": {
+       "nivel": 65,
+       "k": 2900
+      },
+      "miembros": 8,
+      "tapada": "villa/fachada-camino-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/fachada-porche",
+      "esc": 0.3664,
+      "tipo": "luz",
+      "entidad": "light.villa_fachada_porche",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.porche",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "miembros": 5,
+      "tapada": "villa/fachada-porche-c",
+      "escTapada": 0.306
+     },
+     {
+      "img": "villa/fachada-interior",
+      "esc": 1.3543,
+      "tipo": "luz",
+      "entidad": "light.villa_fachada_interior",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.interior",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "tapada": "villa/fachada-interior-c",
+      "escTapada": 1.3574
+     },
+     {
+      "img": "villa/fachada-arboles",
+      "esc": 0.1812,
+      "tipo": "luz",
+      "entidad": "light.villa_fachada_arboles",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.arboles",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "miembros": 2,
+      "tapada": "villa/fachada-arboles-c",
+      "escTapada": 0.05
+     }
+    ],
+    "puntos": [
+     [
+      "cover.villa_porton",
+      0.5,
+      0.5171
+     ],
+     [
+      "light.villa_fachada_interior",
+      0.4166,
+      0.3653
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "cover.villa_porton",
+      "nombre": "apv.porton",
+      "estado": "closed",
+      "datos": {
+       "current_position": 0,
+       "supported_features": 15,
+       "device_class": "gate"
+      }
+     },
+     {
+      "id": "camera.villa_porton",
+      "nombre": "apv.camPorton",
+      "estado": "idle",
+      "datos": {}
+     }
+    ],
+    "tapas": [
+     {
+      "entidad": "cover.villa_porton",
+      "modo": "lado",
+      "rect": [
+       0.1757,
+       0.4715,
+       0.6451,
+       0.2647
+      ]
+     }
+    ],
+    "zonaTapada": [
+     0.175,
+     0.47143,
+     0.64643,
+     0.26571
+    ]
+   },
+   {
+    "id": "suite",
+    "planta": "primera",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/suite-dia",
+      "esc": 1.1252,
+      "tipo": "cielo",
+      "fuerza": 0.78,
+      "tapada": "villa/suite-dia-c",
+      "escTapada": 1.0909
+     },
+     {
+      "img": "villa/suite-techo",
+      "esc": 0.7358,
+      "tipo": "luz",
+      "entidad": "light.villa_suite_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "miembros": 6,
+      "tapada": "villa/suite-techo-c",
+      "escTapada": 0.7259
+     },
+     {
+      "img": "villa/suite-focos",
+      "esc": 0.4408,
+      "tipo": "luz",
+      "entidad": "light.villa_suite_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "miembros": 4,
+      "tapada": "villa/suite-focos-c",
+      "escTapada": 0.4643
+     },
+     {
+      "img": "villa/suite-mesillas",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_suite_mesillas",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.mesillas",
+      "muestra": {
+       "nivel": 55,
+       "k": 2600
+      },
+      "miembros": 2,
+      "tapada": "villa/suite-mesillas-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/suite-cabecero",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_suite_cabecero",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.cabecero",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      },
+      "tapada": "villa/suite-cabecero-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/suite-bajocama",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_suite_bajocama",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.bajocama",
+      "muestra": {
+       "nivel": 50,
+       "k": 2900
+      },
+      "tapada": "villa/suite-bajocama-c",
+      "escTapada": 0.3654
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_suite_mesillas",
+      0.7222,
+      0.5354
+     ],
+     [
+      "light.villa_suite_cabecero",
+      0.3492,
+      0.4203
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "cover.villa_dormitorio",
+      "nombre": "apv.cortinas",
+      "estado": "open",
+      "datos": {
+       "current_position": 100,
+       "supported_features": 15,
+       "device_class": "curtain"
+      }
+     },
+     {
+      "id": "climate.villa_dormitorio",
+      "nombre": "apv.clima",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 21.4,
+       "temperature": 21.5,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ],
+    "oscurece": 0.82,
+    "tapas": [
+     {
+      "entidad": "cover.villa_dormitorio",
+      "modo": "lados",
+      "rect": [
+       0.0262,
+       0.29,
+       0.2276,
+       0.366
+      ]
+     },
+     {
+      "entidad": "cover.villa_dormitorio",
+      "modo": "lados",
+      "rect": [
+       0.7439,
+       0.29,
+       0.2344,
+       0.366
+      ]
+     }
+    ],
+    "zonaTapada": [
+     0.02619,
+     0.28952,
+     0.95238,
+     0.36667
+    ]
+   },
+   {
+    "id": "vestidor",
+    "planta": "primera",
+    "foco": [
+     0.5,
+     0.52
+    ],
+    "capas": [
+     {
+      "img": "villa/vestidor-ambiente",
+      "esc": 0.1851,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/vestidor-techo",
+      "esc": 0.6598,
+      "tipo": "luz",
+      "entidad": "light.villa_vestidor_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "miembros": 6
+     },
+     {
+      "img": "villa/vestidor-lampara",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_vestidor_lampara",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.lampara",
+      "muestra": {
+       "nivel": 40,
+       "k": 3000
+      },
+      "miembros": 5
+     },
+     {
+      "img": "villa/vestidor-armarios",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_vestidor_armarios",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.armarios",
+      "muestra": {
+       "nivel": 65,
+       "k": 3200
+      },
+      "miembros": 5
+     },
+     {
+      "img": "villa/vestidor-laterales",
+      "esc": 0.3234,
+      "tipo": "luz",
+      "entidad": "light.villa_vestidor_laterales",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.laterales",
+      "muestra": {
+       "nivel": 55,
+       "k": 3200
+      }
+     },
+     {
+      "img": "villa/vestidor-isla",
+      "esc": 0.05,
+      "tipo": "luz",
+      "entidad": "light.villa_vestidor_isla",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.isla",
+      "muestra": {
+       "nivel": 50,
+       "k": 2900
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_vestidor_lampara",
+      0.5,
+      0.3258
+     ],
+     [
+      "light.villa_vestidor_armarios",
+      0.5,
+      0.4621
+     ]
+    ],
+    "muestra": []
+   },
+   {
+    "id": "bano",
+    "planta": "primera",
+    "foco": [
+     0.5,
+     0.55
+    ],
+    "capas": [
+     {
+      "img": "villa/bano-ambiente",
+      "esc": 0.3558,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/bano-techo",
+      "esc": 0.7646,
+      "tipo": "luz",
+      "entidad": "light.villa_bano_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/bano-focos",
+      "esc": 0.55,
+      "tipo": "luz",
+      "entidad": "light.villa_bano_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 35,
+       "k": 2900
+      },
+      "miembros": 3
+     },
+     {
+      "img": "villa/bano-espejo",
+      "esc": 0.4413,
+      "tipo": "luz",
+      "entidad": "light.villa_bano_espejo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.espejo",
+      "muestra": {
+       "nivel": 60,
+       "k": 3300
+      }
+     },
+     {
+      "img": "villa/bano-nicho",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_bano_nicho",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.nicho",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/bano-banera",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_bano_banera",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.banera",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_bano_nicho",
+      0.4254,
+      0.4444
+     ],
+     [
+      "light.villa_bano_banera",
+      0.4131,
+      0.7512
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_bano",
+      "nombre": "apv.suelo",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 23,
+       "temperature": 24,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "switch.villa_toallero",
+      "nombre": "apv.toallero",
+      "estado": "off",
+      "datos": {}
+     }
+    ]
+   },
+   {
+    "id": "infantil",
+    "planta": "primera",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/infantil-ambiente",
+      "esc": 0.3239,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/infantil-techo",
+      "esc": 0.7838,
+      "tipo": "luz",
+      "entidad": "light.villa_infantil_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/infantil-luna",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_infantil_luna",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.luna",
+      "muestra": {
+       "nivel": 60,
+       "k": 2600
+      }
+     },
+     {
+      "img": "villa/infantil-estantes",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_infantil_estantes",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.estantes",
+      "muestra": {
+       "nivel": 50,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/infantil-estrellas",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_infantil_estrellas",
+      "fuerza": 0.7,
+      "base": [
+       1.15,
+       0.919,
+       0.599
+      ],
+      "nombre": "luzv.estrellas",
+      "muestra": {
+       "nivel": 50,
+       "k": 3400
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_infantil_luna",
+      0.3699,
+      0.5881
+     ],
+     [
+      "light.villa_infantil_estantes",
+      0.7428,
+      0.4126
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_infantil",
+      "nombre": "apv.clima",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 21.8,
+       "temperature": 21.5,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "invitados",
+    "planta": "primera",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/invitados-ambiente",
+      "esc": 0.326,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/invitados-techo",
+      "esc": 0.7172,
+      "tipo": "luz",
+      "entidad": "light.villa_invitados_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/invitados-mesillas",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_invitados_mesillas",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.mesillas",
+      "muestra": {
+       "nivel": 55,
+       "k": 2600
+      },
+      "miembros": 2
+     },
+     {
+      "img": "villa/invitados-cuadro",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_invitados_cuadro",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.cuadro",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_invitados_mesillas",
+      0.8531,
+      0.5275
+     ],
+     [
+      "light.villa_invitados_cuadro",
+      0.5,
+      0.2997
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_invitados",
+      "nombre": "apv.clima",
+      "estado": "off",
+      "datos": {
+       "current_temperature": 20.6,
+       "temperature": 20,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "salon",
+    "planta": "baja",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/salon-dia",
+      "esc": 1.1505,
+      "tipo": "cielo",
+      "fuerza": 0.78,
+      "tapada": "villa/salon-dia-c",
+      "escTapada": 1.0964
+     },
+     {
+      "img": "villa/salon-techo",
+      "esc": 0.8251,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "miembros": 8,
+      "tapada": "villa/salon-techo-c",
+      "escTapada": 0.5135
+     },
+     {
+      "img": "villa/salon-focos",
+      "esc": 0.3927,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 30,
+       "k": 2900
+      },
+      "miembros": 4,
+      "tapada": "villa/salon-focos-c",
+      "escTapada": 0.3823
+     },
+     {
+      "img": "villa/salon-lampara",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_lampara",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.lampara",
+      "muestra": {
+       "nivel": 45,
+       "k": 2700
+      },
+      "miembros": 9,
+      "tapada": "villa/salon-lampara-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/salon-columna",
+      "esc": 1.0851,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_columna",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.columna",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      },
+      "tapada": "villa/salon-columna-c",
+      "escTapada": 1.1202
+     },
+     {
+      "img": "villa/salon-repisa",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_repisa",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.repisa",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "tapada": "villa/salon-repisa-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/salon-pie",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_salon_pie",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.pie",
+      "muestra": {
+       "nivel": 60,
+       "k": 2600
+      },
+      "tapada": "villa/salon-pie-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/salon-chimenea",
+      "esc": 2.1,
+      "tipo": "fuego",
+      "entidad": "switch.villa_chimenea",
+      "fuerza": 1.3,
+      "nombre": "luzv.chimenea",
+      "muestra": {
+       "nivel": 100
+      },
+      "tapada": "villa/salon-chimenea-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/salon-tele",
+      "esc": 1.1619,
+      "tipo": "tele",
+      "entidad": "remote.villa_tele",
+      "fuerza": 0.95,
+      "nombre": "luzv.tele",
+      "tapada": "villa/salon-tele-c",
+      "escTapada": 1.602
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_salon_lampara",
+      0.5,
+      0.2884
+     ],
+     [
+      "switch.villa_chimenea",
+      0.5,
+      0.6799
+     ],
+     [
+      "light.villa_salon_pie",
+      0.9891,
+      0.5552
+     ],
+     [
+      "remote.villa_tele",
+      0.4996,
+      0.5327
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "cover.villa_salon",
+      "nombre": "apv.cortinas",
+      "estado": "open",
+      "datos": {
+       "current_position": 100,
+       "supported_features": 15,
+       "device_class": "curtain"
+      }
+     },
+     {
+      "id": "climate.villa_salon",
+      "nombre": "apv.clima",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 21.4,
+       "temperature": 21.5,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "media_player.villa_salon",
+      "nombre": "apv.musica",
+      "estado": "idle",
+      "datos": {
+       "supported_features": 152463,
+       "volume_level": 0.3
+      }
+     }
+    ],
+    "oscurece": 0.8,
+    "pantalla": [
+     0.3655,
+     0.4724,
+     0.2682,
+     0.1207
+    ],
+    "tapas": [
+     {
+      "entidad": "cover.villa_salon",
+      "modo": "lados",
+      "rect": [
+       0.0138,
+       0.2385,
+       0.2943,
+       0.5009
+      ]
+     },
+     {
+      "entidad": "cover.villa_salon",
+      "modo": "lados",
+      "rect": [
+       0.6973,
+       0.2385,
+       0.2758,
+       0.5009
+      ]
+     }
+    ],
+    "zonaTapada": [
+     0.0131,
+     0.2381,
+     0.96071,
+     0.5019
+    ]
+   },
+   {
+    "id": "entrada",
+    "planta": "baja",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/entrada-dia",
+      "esc": 1.0565,
+      "tipo": "cielo",
+      "fuerza": 0.78
+     },
+     {
+      "img": "villa/entrada-techo",
+      "esc": 0.7263,
+      "tipo": "luz",
+      "entidad": "light.villa_entrada_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "miembros": 8
+     },
+     {
+      "img": "villa/entrada-lampara",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_entrada_lampara",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.lampara",
+      "muestra": {
+       "nivel": 42,
+       "k": 2700
+      },
+      "miembros": 15
+     },
+     {
+      "img": "villa/entrada-pared",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_entrada_pared",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.pared",
+      "muestra": {
+       "nivel": 35,
+       "k": 2900
+      },
+      "miembros": 4
+     },
+     {
+      "img": "villa/entrada-escalera",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_entrada_escalera",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.escalera",
+      "muestra": {
+       "nivel": 65,
+       "k": 2800
+      },
+      "miembros": 15
+     },
+     {
+      "img": "villa/entrada-consola",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_entrada_consola",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.consola",
+      "muestra": {
+       "nivel": 55,
+       "k": 2600
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_entrada_lampara",
+      0.5,
+      0.2071
+     ],
+     [
+      "light.villa_entrada_escalera",
+      0.4078,
+      0.6183
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "lock.villa_puerta",
+      "nombre": "apv.puerta",
+      "estado": "locked",
+      "datos": {}
+     },
+     {
+      "id": "alarm_control_panel.villa",
+      "nombre": "apv.alarma",
+      "estado": "disarmed",
+      "datos": {
+       "supported_features": 1
+      }
+     },
+     {
+      "id": "climate.villa_entrada",
+      "nombre": "apv.clima",
+      "estado": "off",
+      "datos": {
+       "current_temperature": 21,
+       "temperature": 21,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "cocina",
+    "planta": "baja",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/cocina-ambiente",
+      "esc": 0.2503,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/cocina-techo",
+      "esc": 0.6351,
+      "tipo": "luz",
+      "entidad": "light.villa_cocina_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/cocina-colgantes",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cocina_colgantes",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.colgantes",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      },
+      "miembros": 3
+     },
+     {
+      "img": "villa/cocina-encimera",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cocina_encimera",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.encimera",
+      "muestra": {
+       "nivel": 65,
+       "k": 3200
+      }
+     },
+     {
+      "img": "villa/cocina-isla",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cocina_isla",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.isla",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/cocina-vitrina",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cocina_vitrina",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.vitrina",
+      "muestra": {
+       "nivel": 40,
+       "k": 2900
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_cocina_colgantes",
+      0.5,
+      0.3587
+     ],
+     [
+      "light.villa_cocina_encimera",
+      0.6544,
+      0.4303
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "switch.villa_cafetera",
+      "nombre": "apv.cafetera",
+      "estado": "off",
+      "datos": {}
+     },
+     {
+      "id": "switch.villa_extractor",
+      "nombre": "apv.extractor",
+      "estado": "off",
+      "datos": {}
+     }
+    ]
+   },
+   {
+    "id": "comedor",
+    "planta": "baja",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/comedor-dia",
+      "esc": 1.0532,
+      "tipo": "cielo",
+      "fuerza": 0.78,
+      "tapada": "villa/comedor-dia-c",
+      "escTapada": 1.0952
+     },
+     {
+      "img": "villa/comedor-techo",
+      "esc": 0.7311,
+      "tipo": "luz",
+      "entidad": "light.villa_comedor_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      },
+      "tapada": "villa/comedor-techo-c",
+      "escTapada": 0.6292
+     },
+     {
+      "img": "villa/comedor-focos",
+      "esc": 0.2453,
+      "tipo": "luz",
+      "entidad": "light.villa_comedor_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 25,
+       "k": 2900
+      },
+      "miembros": 4,
+      "tapada": "villa/comedor-focos-c",
+      "escTapada": 0.1969
+     },
+     {
+      "img": "villa/comedor-lampara",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_comedor_lampara",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.lampara",
+      "muestra": {
+       "nivel": 60,
+       "k": 2800
+      },
+      "tapada": "villa/comedor-lampara-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/comedor-aparador",
+      "esc": 1.6007,
+      "tipo": "luz",
+      "entidad": "light.villa_comedor_aparador",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.aparador",
+      "muestra": {
+       "nivel": 55,
+       "k": 2600
+      },
+      "miembros": 3,
+      "tapada": "villa/comedor-aparador-c",
+      "escTapada": 0.1435
+     },
+     {
+      "img": "villa/comedor-vitrina",
+      "esc": 0.3279,
+      "tipo": "luz",
+      "entidad": "light.villa_comedor_vitrina",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.vitrina",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      },
+      "tapada": "villa/comedor-vitrina-c",
+      "escTapada": 0.2094
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_comedor_lampara",
+      0.5,
+      0.4108
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "cover.villa_comedor",
+      "nombre": "apv.cortinas",
+      "estado": "open",
+      "datos": {
+       "current_position": 60,
+       "supported_features": 15,
+       "device_class": "curtain"
+      }
+     }
+    ],
+    "oscurece": 0.82,
+    "tapas": [
+     {
+      "entidad": "cover.villa_comedor",
+      "modo": "lados",
+      "rect": [
+       0.1038,
+       0.303,
+       0.7966,
+       0.3449
+      ]
+     }
+    ],
+    "zonaTapada": [
+     0.10357,
+     0.30286,
+     0.79762,
+     0.34571
+    ]
+   },
+   {
+    "id": "despacho",
+    "planta": "baja",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/despacho-ambiente",
+      "esc": 0.3044,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/despacho-techo",
+      "esc": 0.5649,
+      "tipo": "luz",
+      "entidad": "light.villa_despacho_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/despacho-focos",
+      "esc": 0.3883,
+      "tipo": "luz",
+      "entidad": "light.villa_despacho_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 45,
+       "k": 2900
+      },
+      "miembros": 3
+     },
+     {
+      "img": "villa/despacho-lampara",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_despacho_lampara",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.lampara",
+      "muestra": {
+       "nivel": 60,
+       "k": 2700
+      }
+     },
+     {
+      "img": "villa/despacho-estantes",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_despacho_estantes",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.estantes",
+      "muestra": {
+       "nivel": 50,
+       "k": 2900
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_despacho_lampara",
+      0.2803,
+      0.4818
+     ],
+     [
+      "light.villa_despacho_estantes",
+      0.7867,
+      0.4303
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_despacho",
+      "nombre": "apv.clima",
+      "estado": "off",
+      "datos": {
+       "current_temperature": 21.2,
+       "temperature": 21,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "cine",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.45
+    ],
+    "capas": [
+     {
+      "img": "villa/cine-ambiente",
+      "esc": 0.1689,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/cine-techo",
+      "esc": 0.7698,
+      "tipo": "luz",
+      "entidad": "light.villa_cine_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/cine-apliques",
+      "esc": 0.4168,
+      "tipo": "luz",
+      "entidad": "light.villa_cine_apliques",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.apliques",
+      "muestra": {
+       "nivel": 30,
+       "k": 2600
+      },
+      "miembros": 6
+     },
+     {
+      "img": "villa/cine-escalon",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cine_escalon",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.escalon",
+      "muestra": {
+       "nivel": 45,
+       "hs": [
+        232,
+        82
+       ]
+      }
+     },
+     {
+      "img": "villa/cine-estrellas",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_cine_estrellas",
+      "fuerza": 0.55,
+      "base": [
+       0.849,
+       0.928,
+       1.15
+      ],
+      "nombre": "luzv.estrellas",
+      "muestra": {
+       "nivel": 50,
+       "k": 6000
+      }
+     },
+     {
+      "img": "villa/cine-tele",
+      "esc": 1.2617,
+      "tipo": "tele",
+      "entidad": "remote.villa_cine",
+      "fuerza": 1.3,
+      "nombre": "luzv.tele",
+      "muestra": {
+       "nivel": 100
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "remote.villa_cine",
+      0.5021,
+      0.512
+     ],
+     [
+      "light.villa_cine_estrellas",
+      0.1874,
+      0.2817
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_cine",
+      "nombre": "apv.clima",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 21.5,
+       "temperature": 21.5,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "media_player.villa_cine",
+      "nombre": "apv.musica",
+      "estado": "idle",
+      "datos": {
+       "supported_features": 152463,
+       "volume_level": 0.3
+      }
+     }
+    ],
+    "pantalla": [
+     0.1121,
+     0.3792,
+     0.7801,
+     0.2655
+    ]
+   },
+   {
+    "id": "spa",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.55
+    ],
+    "capas": [
+     {
+      "img": "villa/spa-ambiente",
+      "esc": 0.1286,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/spa-piscina",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_spa_piscina",
+      "fuerza": 1.0,
+      "base": [
+       1.15,
+       1.15,
+       1.15
+      ],
+      "nombre": "luzv.piscina",
+      "muestra": {
+       "nivel": 75,
+       "hs": [
+        186,
+        58
+       ]
+      },
+      "miembros": 5,
+      "agua": true
+     },
+     {
+      "img": "villa/spa-techo",
+      "esc": 0.365,
+      "tipo": "luz",
+      "entidad": "light.villa_spa_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 30,
+       "k": 2900
+      },
+      "miembros": 6
+     },
+     {
+      "img": "villa/spa-pared",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_spa_pared",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.pared",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/spa-suelo",
+      "esc": 0.4086,
+      "tipo": "luz",
+      "entidad": "light.villa_spa_suelo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.suelo",
+      "muestra": {
+       "nivel": 55,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/spa-velas",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_spa_velas",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.551,
+       0.186
+      ],
+      "nombre": "luzv.velas",
+      "muestra": {
+       "nivel": 60,
+       "k": 2300
+      },
+      "miembros": 4
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_spa_piscina",
+      0.5,
+      0.74
+     ],
+     [
+      "light.villa_spa_pared",
+      0.5,
+      0.345
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_spa",
+      "nombre": "apv.agua",
+      "estado": "heat",
+      "datos": {
+       "current_temperature": 31.5,
+       "temperature": 32,
+       "min_temp": 24,
+       "max_temp": 36,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "switch.villa_cascada",
+      "nombre": "apv.cascada",
+      "estado": "off",
+      "datos": {}
+     },
+     {
+      "id": "switch.villa_sauna",
+      "nombre": "apv.sauna",
+      "estado": "off",
+      "datos": {}
+     }
+    ],
+    "agua": [
+     0.353955,
+     0.5,
+     -0.3839,
+     0.0,
+     -0.346979,
+     0.510701,
+     0.0,
+     1.0,
+     -0.413846,
+     4.1,
+     6.4
+    ]
+   },
+   {
+    "id": "juegos",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/juegos-ambiente",
+      "esc": 0.2086,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/juegos-techo",
+      "esc": 0.8621,
+      "tipo": "luz",
+      "entidad": "light.villa_juegos_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/juegos-billar",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_juegos_billar",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.billar",
+      "muestra": {
+       "nivel": 65,
+       "k": 3000
+      },
+      "miembros": 3
+     },
+     {
+      "img": "villa/juegos-barra",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_juegos_barra",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.barra",
+      "muestra": {
+       "nivel": 60,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/juegos-neon",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_juegos_neon",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       1.15,
+       1.15
+      ],
+      "nombre": "luzv.neon",
+      "muestra": {
+       "nivel": 70,
+       "hs": [
+        304,
+        84
+       ]
+      }
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_juegos_billar",
+      0.5,
+      0.3603
+     ],
+     [
+      "light.villa_juegos_neon",
+      0.6862,
+      0.3449
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "media_player.villa_juegos",
+      "nombre": "apv.musica",
+      "estado": "idle",
+      "datos": {
+       "supported_features": 152463,
+       "volume_level": 0.3
+      }
+     }
+    ]
+   },
+   {
+    "id": "bodega",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/bodega-ambiente",
+      "esc": 0.2335,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/bodega-techo",
+      "esc": 0.336,
+      "tipo": "luz",
+      "entidad": "light.villa_bodega_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 0,
+       "k": 2900
+      }
+     },
+     {
+      "img": "villa/bodega-botelleros",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_bodega_botelleros",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.botelleros",
+      "muestra": {
+       "nivel": 60,
+       "k": 2700
+      },
+      "miembros": 6
+     },
+     {
+      "img": "villa/bodega-mesa",
+      "esc": 0.4029,
+      "tipo": "luz",
+      "entidad": "light.villa_bodega_mesa",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.mesa",
+      "muestra": {
+       "nivel": 45,
+       "k": 2900
+      },
+      "miembros": 2
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_bodega_botelleros",
+      0.1813,
+      0.4116
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_bodega",
+      "nombre": "apv.bodega",
+      "estado": "cool",
+      "datos": {
+       "current_temperature": 14,
+       "temperature": 14,
+       "min_temp": 10,
+       "max_temp": 18,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "gimnasio",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/gimnasio-ambiente",
+      "esc": 0.2687,
+      "tipo": "ambiente"
+     },
+     {
+      "img": "villa/gimnasio-techo",
+      "esc": 0.8594,
+      "tipo": "luz",
+      "entidad": "light.villa_gimnasio_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 60,
+       "k": 4000
+      }
+     },
+     {
+      "img": "villa/gimnasio-linea",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_gimnasio_linea",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.linea",
+      "muestra": {
+       "nivel": 75,
+       "hs": [
+        214,
+        62
+       ]
+      }
+     },
+     {
+      "img": "villa/gimnasio-focos",
+      "esc": 0.3604,
+      "tipo": "luz",
+      "entidad": "light.villa_gimnasio_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 60,
+       "k": 4000
+      },
+      "miembros": 4
+     }
+    ],
+    "puntos": [
+     [
+      "light.villa_gimnasio_linea",
+      0.6927,
+      0.4204
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "climate.villa_gimnasio",
+      "nombre": "apv.clima",
+      "estado": "cool",
+      "datos": {
+       "current_temperature": 19.5,
+       "temperature": 19,
+       "min_temp": 16,
+       "max_temp": 30,
+       "target_temp_step": 0.5,
+       "hvac_modes": [
+        "off",
+        "heat",
+        "cool"
+       ]
+      }
+     },
+     {
+      "id": "switch.villa_ventilacion",
+      "nombre": "apv.ventilacion",
+      "estado": "on",
+      "datos": {}
+     }
+    ]
+   },
+   {
+    "id": "garaje",
+    "planta": "sotano",
+    "foco": [
+     0.5,
+     0.5
+    ],
+    "capas": [
+     {
+      "img": "villa/garaje-dia",
+      "esc": 1.058,
+      "tipo": "cielo",
+      "fuerza": 0.78,
+      "tapada": "villa/garaje-dia-c",
+      "escTapada": 0.3745
+     },
+     {
+      "img": "villa/garaje-techo",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_garaje_techo",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.798,
+       0.499
+      ],
+      "nombre": "luzv.techo",
+      "muestra": {
+       "nivel": 55,
+       "k": 3700
+      },
+      "miembros": 5,
+      "tapada": "villa/garaje-techo-c",
+      "escTapada": 2.1
+     },
+     {
+      "img": "villa/garaje-focos",
+      "esc": 2.1,
+      "tipo": "luz",
+      "entidad": "light.villa_garaje_focos",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.focos",
+      "muestra": {
+       "nivel": 45,
+       "k": 3600
+      },
+      "miembros": 4,
+      "tapada": "villa/garaje-focos-c",
+      "escTapada": 0.165
+     },
+     {
+      "img": "villa/garaje-taller",
+      "esc": 0.4152,
+      "tipo": "luz",
+      "entidad": "light.villa_garaje_taller",
+      "fuerza": 1.75,
+      "base": [
+       1.15,
+       0.585,
+       0.248
+      ],
+      "nombre": "luzv.taller",
+      "muestra": {
+       "nivel": 50,
+       "k": 3200
+      },
+      "tapada": "villa/garaje-taller-c",
+      "escTapada": 0.1225
+     },
+     {
+      "img": "villa/garaje-cargador",
+      "esc": 0.1514,
+      "tipo": "aparato",
+      "entidad": "switch.villa_cargador",
+      "fuerza": 1.1,
+      "nombre": "luzv.cargador",
+      "tapada": "villa/garaje-cargador-c",
+      "escTapada": 0.1068
+     }
+    ],
+    "puntos": [
+     [
+      "cover.villa_garaje",
+      0.5,
+      0.4512
+     ],
+     [
+      "light.villa_garaje_techo",
+      0.5,
+      0.2663
+     ]
+    ],
+    "muestra": [
+     {
+      "id": "cover.villa_garaje",
+      "nombre": "apv.garaje",
+      "estado": "closed",
+      "datos": {
+       "current_position": 0,
+       "supported_features": 11,
+       "device_class": "garage"
+      }
+     },
+     {
+      "id": "camera.villa_garaje",
+      "nombre": "apv.camGaraje",
+      "estado": "idle",
+      "datos": {}
+     }
+    ],
+    "oscurece": 0.9,
+    "tapas": [
+     {
+      "entidad": "cover.villa_garaje",
+      "modo": "sube",
+      "rect": [
+       0.1848,
+       0.3953,
+       0.6342,
+       0.2216
+      ]
+     }
+    ],
+    "zonaTapada": [
+     0.18452,
+     0.39524,
+     0.63452,
+     0.2219
+    ]
+   }
+  ]
+ }
+]
