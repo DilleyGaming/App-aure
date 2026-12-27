@@ -13,8 +13,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUILD_NAME: 1.0.${{ github.run_number }}
-  BUILD_NUMBER: ${{ github.run_number }}
+  # Versión solo para validar actualización sobre la publicada 1.0.44+44.
+  BUILD_NAME: 1.0.100
+  BUILD_NUMBER: 100
+  EXPECTED_PACKAGE: com.andrelia.flutter_application_1
 
 jobs:
   android_tests:
