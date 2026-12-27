@@ -129,10 +129,10 @@ jobs:
 
           def cert(path):
               text = Path(path).read_text(errors='replace')
-              m = re.search(r'Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]+)', text)
-              if not m:
-                  raise SystemExit(f'No se encontró la huella SHA-256 en {path}')
-              return m.group(1).lower()
+              huellas = {h.lower() for h in re.findall(r'certificate SHA-256 digest:\s*([0-9a-fA-F]{64})', text)}
+              if len(huellas) != 1:
+                  raise SystemExit(f'Se esperaba una sola huella SHA-256 en {path}: {huellas}')
+              return huellas.pop()
 
           def version_tuple(value):
               nums = re.findall(r'\d+', value)
