@@ -61,6 +61,14 @@ jobs:
             cat analyze.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          text = Path('analyze.log').read_text(errors='replace')[-60000:]
+          text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Salida completa de flutter analyze::{text}')
+          PY
+          fi
           exit "$status"
       - name: Flutter test — exigir 39 correctas y 8 omitidas
         shell: bash
@@ -195,4 +203,12 @@ jobs:
             cat linux-build.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          text = Path('linux-build.log').read_text(errors='replace')[-60000:]
+          text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print(f'::error title=Salida completa de flutter build linux::{text}')
+          PY
+          fi
           exit "$status"
