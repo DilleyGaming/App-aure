@@ -67,7 +67,7 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           text = Path('analyze.log').read_text(errors='replace')[-60000:]
-          chunks = [text[i:i + 7000] for i in range(0, len(text), 7000)]
+          chunks = [text[i:i + 3000] for i in range(0, len(text), 3000)]
           for i, chunk in enumerate(chunks, 1):
               chunk = chunk.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print(f'::error title=flutter analyze completo {i}/{len(chunks)}::{chunk}')
