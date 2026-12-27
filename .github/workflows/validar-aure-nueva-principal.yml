@@ -1,0 +1,166 @@
+name: Validar Auré Nueva principal
+
+on:
+  push:
+    branches:
+      - ci/validate-aure-nueva-principal-d0f8c4f
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validar-aure-nueva-principal-d0f8c4f
+  cancel-in-progress: false
+
+env:
+  BUILD_NAME: 1.0.${{ github.run_number }}
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  android_tests:
+    name: Analyze, tests y Android
+    runs-on: ubuntu-latest
+    env:
+      AURE_CLAVE: ${{ secrets.AURE_CLAVE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Crear plataforma Android
+        run: flutter create . --project-name flutter_application_1 --org com.andrelia --platforms=android,windows
+      - name: Exigir firma oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AURE_CLAVE" || { echo '::error::Falta el secreto AURE_CLAVE'; exit 1; }
+          {
+            echo "storePassword=$AURE_CLAVE"
+            echo "keyPassword=$AURE_CLAVE"
+            echo "keyAlias=aure"
+            echo "storeFile=$GITHUB_WORKSPACE/tool/firma/aure-firma.p12"
+          } > android/key.properties
+      - name: Preparar proyecto
+        run: python3 tool/preparar.py
+      - run: flutter pub get
+      - name: Flutter analyze
+        run: flutter analyze
+      - name: Flutter test — exigir 39 correctas y 8 omitidas
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter test --reporter expanded 2>&1 | tee flutter-test.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', Path('flutter-test.log').read_text(errors='replace'))
+          if not re.search(r'\+39\s+~8:\s+All tests passed!', text):
+              raise SystemExit('Resultado inesperado: se exigía exactamente +39 ~8: All tests passed!')
+          print('Resultado verificado: 39 correctas y 8 omitidas')
+          PY
+      - name: Compilar APK de validación
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+      - name: Validar paquete, versión, build y firma
+        shell: bash
+        run: |
+          set -euo pipefail
+          NEW_APK='build/app/outputs/flutter-apk/app-release.apk'
+          test -s "$NEW_APK"
+          BUILD_TOOLS="$(python3 - <<'PY'
+          from pathlib import Path
+          import os
+          roots = [Path(os.environ.get('ANDROID_HOME', '')) / 'build-tools', Path(os.environ.get('ANDROID_SDK_ROOT', '')) / 'build-tools']
+          found = sorted({p for root in roots if root.is_dir() for p in root.iterdir() if (p / 'aapt').exists() and (p / 'apksigner').exists()})
+          if not found:
+              raise SystemExit('No se encontraron aapt y apksigner')
+          print(found[-1])
+          PY
+          )"
+          "$BUILD_TOOLS/aapt" dump badging "$NEW_APK" > new.badging
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$NEW_APK" > new.cert
+          curl --fail --location --retry 3 --output published.apk 'https://raw.githubusercontent.com/DilleyGaming/App-aure/apk/Aure.apk'
+          "$BUILD_TOOLS/aapt" dump badging published.apk > published.badging
+          "$BUILD_TOOLS/apksigner" verify --print-certs published.apk > published.cert
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          def package(path):
+              text = Path(path).read_text(errors='replace')
+              line = next((x for x in text.splitlines() if x.startswith('package:')), '')
+              def field(name):
+                  m = re.search(rf"{name}='([^']+)'", line)
+                  if not m:
+                      raise SystemExit(f'No se encontró {name} en {path}: {line}')
+                  return m.group(1)
+              return field('name'), field('versionName'), int(field('versionCode'))
+
+          def cert(path):
+              text = Path(path).read_text(errors='replace')
+              m = re.search(r'Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]+)', text)
+              if not m:
+                  raise SystemExit(f'No se encontró la huella SHA-256 en {path}')
+              return m.group(1).lower()
+
+          def version_tuple(value):
+              nums = re.findall(r'\d+', value)
+              return tuple(int(x) for x in nums[:3])
+
+          new_name, new_version, new_build = package('new.badging')
+          old_name, old_version, old_build = package('published.badging')
+          new_cert, old_cert = cert('new.cert'), cert('published.cert')
+          assert new_name == 'com.andrelia.flutter_application_1', new_name
+          assert old_name == new_name, (old_name, new_name)
+          assert new_build > 44 and new_build > old_build, (new_build, old_build)
+          assert version_tuple(new_version) > (1, 0, 44), new_version
+          assert version_tuple(new_version) > version_tuple(old_version), (new_version, old_version)
+          assert new_cert == old_cert, (new_cert, old_cert)
+          print(f'APK_VALIDADO package={new_name} versionName={new_version} versionCode={new_build}')
+          print(f'FIRMA_VALIDADA sha256={new_cert}')
+          print(f'PUBLICADO_COMPARADO versionName={old_version} versionCode={old_build}')
+          PY
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nuget/setup-nuget@v2
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Crear plataforma Windows
+        run: flutter create . --project-name flutter_application_1 --org com.andrelia --platforms=android,windows
+      - name: Preparar proyecto
+        run: python tool/preparar.py
+      - run: flutter pub get
+      - name: Compilar Windows
+        run: flutter build windows --release --build-name="$env:BUILD_NAME" --build-number="$env:BUILD_NUMBER"
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias Linux
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libsecret-1-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Crear plataforma Linux
+        run: flutter create . --project-name flutter_application_1 --org com.andrelia --platforms=android,linux
+      - name: Preparar proyecto
+        run: python3 tool/preparar.py
+      - run: flutter pub get
+      - name: Compilar Linux
+        run: flutter build linux --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"

@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   android:
+    # La rama temporal tiene un workflow de validación propio para no duplicar builds.
+    if: github.ref != 'refs/heads/ci/validate-aure-nueva-principal-d0f8c4f'
     name: Android (.apk)
     runs-on: ubuntu-latest
     env:
